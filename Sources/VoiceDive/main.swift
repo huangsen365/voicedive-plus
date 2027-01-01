@@ -3,7 +3,7 @@ import DiveCore
 
 let args = CommandLine.arguments
 Lang.current = UserDefaults.standard.string(forKey: "lang").flatMap(Lang.init) ?? Lang.system()   // "-lang en" in front of other arguments chooses it for one run
-if args.contains(where: { ["--gallery", "--probe-panel", "--probe-link", "--probe-keys", "--fresh"].contains($0) }) { Keychain.given = "" }
+if args.contains(where: { ["--gallery", "--probe-panel", "--probe-link", "--probe-keys", "--probe-faint", "--probe-sway", "--probe-hover", "--probe-drag", "--fresh"].contains($0) }) { Keychain.given = "" }
 #if DEBUG || FILM
 if args.contains("--rehearse") || args.contains("--probe-do") || Film.folder != nil { Keychain.given = readLine() ?? "" }
 #endif
@@ -48,6 +48,24 @@ if args.contains("--set-key") {
     MainActor.assumeIsolated {
         let app = NSApplication.shared; app.setActivationPolicy(.prohibited)
         Task { let ok = args.contains("--probe-panel") ? await Probe.panel() : args.contains("--probe-keys") ? await Probe.keys() : await Probe.link(); exit(ok ? 0 : 1) }
+        app.run()
+    }
+} else if args.contains("--probe-drag") {
+    MainActor.assumeIsolated {
+        let app = NSApplication.shared; app.setActivationPolicy(.accessory)
+        Task { exit(await ProbeDrag.run(real: args.contains("real")) ? 0 : 1) }
+        app.run()
+    }
+} else if let i = args.firstIndex(of: "--probe-sway") {
+    MainActor.assumeIsolated {
+        let app = NSApplication.shared; app.setActivationPolicy(.prohibited)
+        Task { exit(await ProbeSway.run(args.count > i + 1 ? args[i + 1] : nil) ? 0 : 1) }
+        app.run()
+    }
+} else if let i = args.firstIndex(of: "--probe-faint") {
+    MainActor.assumeIsolated {
+        let app = NSApplication.shared; app.setActivationPolicy(.prohibited); let a = Agent()
+        Task { exit(await a.probeFaint(args.count > i + 1 ? args[i + 1] : nil) ? 0 : 1) }
         app.run()
     }
 } else if args.contains("--probe-open") {

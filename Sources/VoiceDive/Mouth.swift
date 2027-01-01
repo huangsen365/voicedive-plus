@@ -57,9 +57,15 @@ final class Mouth: NSObject, AVSpeechSynthesizerDelegate {
             let r = t.lock.withLock { (t.samples, t.rate) }; t.synth.delegate = nil; return r
         }
     }
-    func stop() { synth.stopSpeaking(at: .immediate); quietSince = Date(); asked = [:] }
-    func speechSynthesizer(_ s: AVSpeechSynthesizer, didStart u: AVSpeechUtterance) { if let t = asked.removeValue(forKey: ObjectIdentifier(u)) { Log.note("speaking \(u.speechString.count) characters, \(Int(Date().timeIntervalSince(t) * 1000)) ms after asked to") } }
-    func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) { quietSince = Date() }
+    func stop() { synth.stopSpeaking(at: .immediate); quietSince = Date(); asked = [:]; ended() }
+    /// What was said lately, and from when to when.
+    private var said: [(text: String, from: Double, to: Double)] = []
+    func began(_ s: String) { let now = CACurrentMediaTime(); ended(); said = said.filter { now - $0.to < 30 } + [(s, now, .infinity)] }
+    func ended() { let now = CACurrentMediaTime(); for i in said.indices where said[i].to == .infinity { said[i].to = now } }
+    /// Everything that was being said between these two moments, with a little time for the sound to fade in the room.
+    func spoken(from a: Double, to b: Double) -> String? { let s = said.filter { $0.from - 0.2 < b && $0.to + 0.8 > a }.map(\.text); return s.isEmpty ? nil : s.joined(separator: " ") }
+    func speechSynthesizer(_ s: AVSpeechSynthesizer, didStart u: AVSpeechUtterance) { began(u.speechString); if let t = asked.removeValue(forKey: ObjectIdentifier(u)) { Log.note("speaking \(u.speechString.count) characters, \(Int(Date().timeIntervalSince(t) * 1000)) ms after asked to") } }
+    func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) { quietSince = Date(); ended() }
 
     /// True when the microphone most likely picked up our own voice.
     func isEcho(_ heard: String) -> Bool {

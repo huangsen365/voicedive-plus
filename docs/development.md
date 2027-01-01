@@ -53,6 +53,9 @@ swift build && scripts/rehearse.sh "打开张伟的聊天" "他说了什么"
 |---|---|
 | `--probe-panel` | 检查小窗伸缩后是否回到原位 |
 | `-setupDone 1 --quiet --probe-launch` | 检查刚打开就开始会话时小窗的大小；先退出正在用的 VoiceDive Plus |
+| `-lang zh --probe-faint`（或 `-lang en`） | 用合成语音检查多大声才算数：太轻的、自己的声音不算，“停”和重复说的算；不用麦克风，也不出声 |
+| `--probe-sway` | 逐帧录下鼠标移上小窗的过程，检查除了左边的玻璃和叉叉，别的都不动；要有屏幕录制权限，用 `open -n --stdout <文件> … --args` 启动 |
+| `--probe-drag` | 检查小窗哪些地方能拖；加 `real` 会用真鼠标拖动，只在没人用电脑时才跑 |
 | `--probe-link` | 检查浏览器连接的流程 |
 | `--probe-keys` | 用真的键盘事件检查 Q + 空格，终端要有辅助功能权限；事件会被拦下，不会打进任何应用 |
 | `--fresh` | 当作还没有密钥来启动，用来看首次引导 |

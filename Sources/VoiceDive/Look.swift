@@ -113,6 +113,10 @@ struct Ocean: View {
     }
 }
 
+/// Where the controls of the small window are: a press there is for them and does not move the window.
+struct Solid: PreferenceKey { static let defaultValue: [CGRect] = []; static func reduce(value: inout [CGRect], nextValue: () -> [CGRect]) { value += nextValue() } }
+extension View { func solid() -> some View { background { GeometryReader { Color.clear.preference(key: Solid.self, value: [$0.frame(in: .global)]) } } } }
+
 /// A round button without a frame until the pointer is on it.
 struct Dot: ButtonStyle {
     var tint: Color? = nil
@@ -121,7 +125,7 @@ struct Dot: ButtonStyle {
         var body: some View {
             c.label.font(.system(size: 12, weight: .semibold)).foregroundStyle(tint.map(AnyShapeStyle.init) ?? AnyShapeStyle(over ? .primary : .secondary))
                 .frame(width: 26, height: 26).background(.primary.opacity(c.isPressed ? 0.16 : over ? 0.09 : 0), in: .circle).contentShape(.circle)
-                .onHover { over = $0 }.animation(.easeOut(duration: 0.12), value: over)
+                .onHover { over = $0 }.animation(.easeOut(duration: 0.12), value: over).solid()
         }
     }
     func makeBody(configuration c: Configuration) -> some View { Face(c: c, tint: tint) }
@@ -144,7 +148,7 @@ struct Chip: ButtonStyle {
     var strong = false
     func makeBody(configuration c: Configuration) -> some View {
         c.label.font(.system(size: 12, weight: .semibold)).foregroundStyle(strong ? AnyShapeStyle(.white) : AnyShapeStyle(.primary)).padding(.horizontal, 13).frame(height: 26)
-            .background(strong ? AnyShapeStyle(Look.blue) : AnyShapeStyle(.primary.opacity(0.1)), in: .capsule).contentShape(.capsule).opacity(c.isPressed ? 0.7 : 1)
+            .background(strong ? AnyShapeStyle(Look.blue) : AnyShapeStyle(.primary.opacity(0.1)), in: .capsule).contentShape(.capsule).opacity(c.isPressed ? 0.7 : 1).solid()
     }
 }
 

@@ -166,4 +166,20 @@ public enum Echo {
         if a.count < 3, Reflex.match(heard) != nil { return false }
         return Double(a.filter(b.contains).count) / Double(a.count) >= 0.75
     }
+    /// The same by sound, for words the recogniser wrote with other characters: 好的老本 for 好的老板.
+    public static func sounds(_ heard: String, like said: String) -> Bool {
+        let a = syllables(heard), b = syllables(said)
+        guard !a.isEmpty, !b.isEmpty else { return false }
+        if a.count == 1 { return b.contains(a[0]) }
+        func pairs(_ x: [String]) -> Set<String> { Set(zip(x, x.dropFirst()).map { $0 + " " + $1 }) }
+        let p = pairs(a); return Double(p.intersection(pairs(b)).count) / Double(p.count) >= 0.5
+    }
+    /// Pinyin without tones, and without the differences that are lost first when it is faint.
+    static func syllables(_ s: String) -> [String] {
+        (s.applyingTransform(.toLatin, reverse: false)?.applyingTransform(.stripDiacritics, reverse: false) ?? s).lowercased().split { !$0.isLetter && !$0.isNumber }.map {
+            var w = String($0)
+            for (x, y) in [("zh", "z"), ("ch", "c"), ("sh", "s")] where w.hasPrefix(x) { w = y + w.dropFirst(2) }
+            return w.count > 2 && w.hasSuffix("ng") ? String(w.dropLast()) : w
+        }
+    }
 }

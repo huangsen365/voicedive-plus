@@ -11,8 +11,8 @@ import DiveCore
         agent.mouth.enabled = false
         func hud(_ name: String, dark: Bool = false, right: Bool = true, typing: Bool = false, over: Bool = false, _ set: () -> Void) async {
             guard only == nil || name.contains(only!) else { return }
-            agent.heard = ""; agent.reply = ""; agent.question = nil; agent.missing = []; agent.muted = false; agent.hints = false; agent.keyless = false; agent.deaf = false; agent.silent = false; agent.used = Usage(); agent.mouth.enabled = false; agent.mode = .listening; set()
-            let place = HUD.Place(); place.typing = typing; place.over = over; var size = CGSize(width: Panel.wide, height: 60); place.fit = { size = $0 }
+            agent.heard = ""; agent.reply = ""; agent.question = nil; agent.missing = []; agent.muted = false; agent.quiet = false; agent.hints = false; agent.keyless = false; agent.deaf = false; agent.silent = false; agent.used = Usage(); agent.mouth.enabled = false; agent.mode = .listening; set()
+            let place = HUD.Place(); place.typing = typing; place.over = over; place.room = over; var size = CGSize(width: Panel.wide, height: 60); place.fit = { size = $0; if over { size.width += Panel.slot } }
             // The first pass finds the size, the second is the picture.
             let v = { HUD(agent: agent, place: place, start: {}, setUp: {}) }
             let probe = NSHostingView(rootView: v()); probe.frame = CGRect(x: 0, y: 0, width: 380, height: 400); let w = under(probe, dark); try? await Task.sleep(for: .milliseconds(250)); w.orderOut(nil)
@@ -32,6 +32,7 @@ import DiveCore
         await hud("hud-answer") { agent.heard = L("他刚才说了什么？", "What did Emma just say?"); agent.reply = L("张伟说周五的评审改到下午三点，还问你材料准备好了没有。", "Emma moved Friday's review to 3 pm and asks if your slides are ready.") }
         await hud("hud-answer-dark", dark: true) { agent.heard = L("他刚才说了什么？", "What did Emma just say?"); agent.reply = L("张伟说周五的评审改到下午三点，还问你材料准备好了没有。", "Emma moved Friday's review to 3 pm and asks if your slides are ready.") }
         await hud("hud-ask") { agent.heard = L("回复他说材料下午给，发出去", "Reply that they come this afternoon, and send it"); agent.question = L("点按钮 发送", "Click button Send"); agent.mode = .asking }
+        await hud("hud-quiet") { agent.quiet = true; agent.heard = L("他刚才说了什么？", "What did Emma just say?"); agent.reply = L("张伟说周五的评审改到下午三点，还问你材料准备好了没有。", "Emma moved Friday's review to 3 pm and asks if your slides are ready.") }
         await hud("hud-muted") { agent.muted = true; agent.reply = L("已静音，点麦克风图标恢复", "Muted. Click the microphone to go on") }
         await hud("hud-silent") { agent.silent = true; agent.heard = L("打开微信", "Open WhatsApp"); agent.reply = L("微信打开了", "WhatsApp is open") }
         await hud("hud-silent-idle") { agent.silent = true; agent.mode = .off }

@@ -4,7 +4,8 @@ import DiveCore
 
 /// Open microphone plus on-device streaming recognition. Audio never leaves this Mac.
 final class Ear: @unchecked Sendable {
-    struct Heard: Sendable { var text = ""; var changedAt = 0.0; var voiceAt = 0.0; var settled = false }
+    /// `loud` is the loudest moment under these words, `latest` that of the last 0.8 s; `from` and `to` say when the words were spoken.
+    struct Heard: Sendable { var text = ""; var changedAt = 0.0; var voiceAt = 0.0; var settled = false; var loud: Float = 0; var latest: Float = 0; var from = 0.0; var to = 0.0 }
     private let engine = AVAudioEngine()
     private var analyzer: SpeechAnalyzer?
     private var transcriber: SpeechTranscriber?
@@ -13,6 +14,11 @@ final class Ear: @unchecked Sendable {
     private let lock = NSLock()
     private var finals = "", volatile = "", volatileEnd = 0.0, changedAt = 0.0, voiceAt = 0.0, floor: Float = 0.002, peak: Float = 0
     private var samples = 0.0, rate = 16000.0, cutoff = 0.0, flushedFor = 0.0
+    /// The loudest moment of every 50 ms, from number `trackFrom` on, and the part of the sound that the present words come from, in seconds of it.
+    private var track: [Float] = [], trackFrom = 0, words: (from: Double, to: Double)?, pushedAt = 0.0
+    private func loudest(_ a: Double, _ b: Double) -> Float {
+        let i = max(0, Int(a * 20) - trackFrom), j = min(track.count - 1, Int(b * 20) - trackFrom); return i <= j ? track[i...j].max() ?? 0 : 0
+    }
     private(set) var running = false
     private var unheardFor = 0.0, devices: NSObjectProtocol?
     /// Seconds of clear sound since the last word was recognised. Much of it means that the recogniser has gone deaf, or that the sound is no speech.
@@ -30,7 +36,11 @@ final class Ear: @unchecked Sendable {
         try? await a.setContext(c)
     }
 
-    var heard: Heard { lock.withLock { Heard(text: Punctuation.tidy(String((finals + volatile).drop { $0.isPunctuation || $0.isWhitespace })), changedAt: changedAt, voiceAt: voiceAt, settled: volatile.isEmpty && !finals.isEmpty) } }
+    var heard: Heard { lock.withLock {
+        let now = samples / rate, w = words ?? (now, now)
+        return Heard(text: Punctuation.tidy(String((finals + volatile).drop { $0.isPunctuation || $0.isWhitespace })), changedAt: changedAt, voiceAt: voiceAt, settled: volatile.isEmpty && !finals.isEmpty,
+                     loud: loudest(max(cutoff, w.from - 0.15), w.to + 0.15), latest: loudest(now - 0.8, now), from: pushedAt - now + w.from, to: pushedAt - now + w.to)
+    } }
 
     enum Failure: LocalizedError {
         case mic, language, format
@@ -58,17 +68,17 @@ final class Ear: @unchecked Sendable {
         try await a.prepareToAnalyze(in: f)
         transcriber = t; analyzer = a; rate = f.sampleRate
         let (s, k) = AsyncStream<AnalyzerInput>.makeStream()
-        lock.withLock { finals = ""; volatile = ""; volatileEnd = 0; samples = 0; cutoff = 0; unheardFor = 0 }   // the recogniser counts time from its first sound
+        lock.withLock { finals = ""; volatile = ""; volatileEnd = 0; samples = 0; cutoff = 0; unheardFor = 0; track = []; trackFrom = 0; words = nil }   // the recogniser counts time from its first sound
         feed = k
         results = Task { [weak self] in
-            do { for try await r in t.results { self?.take(String(r.text.characters), final: r.isFinal, end: r.range.end.seconds) } }
+            do { for try await r in t.results { self?.take(String(r.text.characters), final: r.isFinal, start: r.range.start.seconds, end: r.range.end.seconds) } }
             catch { Log.note("recogniser stopped: \(error.localizedDescription)") }
         }
         try await a.start(inputSequence: s)
         return f
     }
 
-    private func take(_ s: String, final: Bool, end: Double) {
+    private func take(_ s: String, final: Bool, start: Double, end: Double) {
         #if DEBUG
         if Self.pretendDeaf { return }
         #endif
@@ -80,6 +90,7 @@ final class Ear: @unchecked Sendable {
             var s = final && !s.contains(where: { $0.isLetter || $0.isNumber }) && end >= volatileEnd - 0.1 && volatile.contains(where: \.isLetter) ? volatile : s
             if let a = finals.last, let b = s.first, a.isASCII, b.isASCII, !a.isWhitespace, b.isLetter || b.isNumber { s = " " + s }
             if final { finals += s; volatile = "" } else { volatile = s; volatileEnd = end }
+            if !(finals + volatile).contains(where: { $0.isLetter || $0.isNumber }) { words = nil } else if start.isFinite, end.isFinite { words = (min(words?.from ?? start, start), max(words?.to ?? end, end)) }
             if finals + volatile != before { changedAt = CACurrentMediaTime() }
         }
     }
@@ -90,7 +101,7 @@ final class Ear: @unchecked Sendable {
     var level: (peak: Float, floor: Float) { lock.withLock { (peak, floor) } }
     /// Forget the current utterance; later results for the same audio are ignored.
     func consume() {
-        lock.withLock { finals = ""; volatile = ""; cutoff = samples / rate; changedAt = CACurrentMediaTime(); peak = 0 }
+        lock.withLock { finals = ""; volatile = ""; words = nil; cutoff = samples / rate; changedAt = CACurrentMediaTime(); peak = 0 }
         let a = analyzer; Task { try? await a?.finalize(through: nil) }
     }
 
@@ -148,7 +159,11 @@ final class Ear: @unchecked Sendable {
             _loud += (now01 - _loud) * (now01 > _loud ? 0.6 : 0.18)
             if rms > max(0.01, floor * 6) { unheardFor = (now - voiceAt > 3 ? 0 : unheardFor) + Double(n) / m.format.sampleRate }   // a click now and then does not add up
             if rms > max(0.0025, floor * 3) { voiceAt = now }
-            samples += Double(out.frameLength)
+            let i = Int(samples / rate * 20) - trackFrom
+            while track.count <= i { track.append(0) }
+            if i >= 0 { track[i] = max(track[i], rms) }
+            if track.count > 2400 { track.removeFirst(1200); trackFrom += 1200 }   // a minute is more than any sentence takes
+            samples += Double(out.frameLength); pushedAt = now
             // Words can arrive from speech too quiet for the level check; then their arrival marks the voice.
             let last = !volatile.isEmpty && changedAt > voiceAt + 1 ? changedAt : voiceAt
             guard last > flushedFor, now - last > Self.pause else { return false }
@@ -164,7 +179,7 @@ final class Ear: @unchecked Sendable {
         let was = running
         if running { engine.inputNode.removeTap(onBus: 0); engine.stop(); running = false }   // the tap goes even if the engine stopped by itself: a second one on top of it would end the app
         drop()
-        lock.withLock { finals = ""; volatile = ""; volatileEnd = 0; samples = 0; cutoff = 0; unheardFor = 0 }
+        lock.withLock { finals = ""; volatile = ""; volatileEnd = 0; samples = 0; cutoff = 0; unheardFor = 0; track = []; trackFrom = 0; words = nil }
         if was { Log.note("mic off") }
     }
     private func drop() {

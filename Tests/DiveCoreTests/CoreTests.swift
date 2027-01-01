@@ -439,6 +439,16 @@ private func item(_ kind: String, _ name: String, secure: Bool = false) -> Scree
         #expect(Echo.matches("the review moved to three", said: "Sam says the review moved to three on Friday.") && Echo.matches("", said: "Done"))
         #expect(!Echo.matches("yes", said: "Send it, yes or no?") && !Echo.matches("scroll down", said: "I scrolled down the page for you") && !Echo.matches("open the settings and turn off bluetooth", said: "Sam says the review moved to three on Friday."))
         #expect(Echo.matches("评审改到下午三点", said: "张伟说周五的评审改到下午三点") && !Echo.matches("打开微信", said: "张伟说周五的评审改到下午三点"))
+        // Written with other characters it still sounds the same.
+        #expect(Echo.sounds("好的老本", like: "好的老板") && Echo.sounds("平身改到下午山点", like: "张伟说周五的评审改到下午三点") && Echo.sounds("好", like: "好的老板") && Echo.sounds("the revue moved to three", like: "the review moved to three"))
+        #expect(!Echo.sounds("打开微信", like: "张伟说周五的评审改到下午三点") && !Echo.sounds("帮我写一封邮件", like: "好的老板，明天多云，最高十二度") && !Echo.sounds("", like: "好") && !Echo.sounds("好", like: ""))
+    }
+    @Test func tooFaint() {
+        var v = Loudness(); #expect(v.least == 0.03 && v.isFaint(0.0275) && !v.isFaint(0.053) && v.isSoft(0.05) && !v.isSoft(0.07))
+        for _ in 0..<60 { v.heard(0.05) }; #expect(v.least < 0.014 && v.least > 0.012 && !v.isFaint(0.02))   // follows someone who sits further away
+        for _ in 0..<60 { v.heard(0.3) }; #expect(v.least == 0.03)   // and never asks for more than this
+        var w = Loudness(); w.allow(0.02); #expect(!w.isFaint(0.02) && !w.isFaint(0.016) && w.isFaint(0.01)); let x = w; w.allow(0.1); #expect(w == x)
+        #expect(Loudness(usual: 0) == Loudness() && Loudness(usual: .nan) == Loudness() && Loudness(usual: 0.0001).least == 0.008)
     }
 }
 

@@ -78,6 +78,7 @@ import SwiftUI
     /// Moves the real mouse over the real window, opens its menu with a right click and ends the app with the cross, for `--probe-hover`. Saves a picture of the window, and of nothing else, in the temporary folder.
     static func hover(_ panel: Panel) async {
         guard await nobody("hover") else { NSApp.terminate(nil); return }
+        try? await Task.sleep(for: .seconds(1))   // the window has its size only after it was laid out
         home = CGEvent(source: nil)?.location
         let top = NSScreen.screens[0].frame.maxY, f = panel.frame, mid = CGPoint(x: f.midX, y: top - f.midY), cross = CGPoint(x: f.minX - Panel.slot + 21, y: top - f.midY), away = CGPoint(x: f.midX, y: top - f.minY + 70)
         let mark: Int64 = 0x564458

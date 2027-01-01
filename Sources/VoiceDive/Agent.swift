@@ -22,6 +22,11 @@ import DiveCore
     @Published var missing: [Permission] = []
     @Published var keyless = false  // no model connected: only the fixed phrases work
     @Published var deaf = false     // the microphone could not be opened, so typing is the way in
+    /// Something was heard, but too faint to be taken for the user.
+    @Published var quiet = false
+    private var voice = Loudness(usual: (UserDefaults.standard.object(forKey: "voiceLevel") as? NSNumber)?.floatValue ?? Loudness.typical), level: Float = 0, faint: (text: String, at: Double)?, hush: Task<Void, Never>?
+    /// For `--probe-faint`.
+    private var commits = 0, skipped = 0
     @Published var hints = false    // the first few sessions suggest something to say
     /// Agents on this Mac that can be spoken to, and a sentence that does it.
     lazy var agents = Relay.agents.compactMap { a in home(of: a.name).map { (name: a.name, url: $0) } }
@@ -82,7 +87,7 @@ import DiveCore
         guard mode == .off else { return }
         if blind { blind = false; if restart(quiet: false) { return } }   // the new copy starts the session
         used = Usage(sessions: 1); ledger.add(used); counted = CACurrentMediaTime(); saved = CACurrentMediaTime()
-        mode = .starting; reply = L("正在准备…", "Getting ready…"); heard = ""; deaf = false; muted = false   // a new session always listens
+        mode = .starting; reply = L("正在准备…", "Getting ready…"); heard = ""; deaf = false; muted = false; quiet = false; faint = nil   // a new session always listens
         let nth = UserDefaults.standard.integer(forKey: "sessions"); if nth < 5 { UserDefaults.standard.set(nth + 1, forKey: "sessions") }; hints = nth < 5
         memory.changed = { [weak self] in self?.expectWords() }; memory.reload(); expectWords()
         checkPermissions(); keyless = brain.key == nil
@@ -160,6 +165,40 @@ import DiveCore
         try? await Task.sleep(for: .milliseconds(300)); check("closed and opened again", on: true)
         end(); try? await Task.sleep(for: .milliseconds(300)); check("closed at the end", on: false)
         return good
+    }
+
+    /// Speaks sentences into the recogniser at different loudness, without microphone and loudspeaker, and checks which of them count, for `--probe-faint [1|2]`.
+    func probeFaint(_ half: String?) async -> Bool {
+        mouth.enabled = false; hands.rehearse = { _ in }; voice = Loudness(); var good = true
+        let one = L("明天的天气怎么样", "What is the weather like tomorrow?"), two = L("这篇文章讲了什么", "What is this article about?"), cloudy = L("明天多云，最高十二度，记得带伞", "Tomorrow will be cloudy, so take an umbrella"), done = L("好的，我已经把邮件写好了，你看一下", "Your email is ready, please have a look")
+        guard let f = try? await ear.prepare(status: { _ in }) else { print("FAIL no recogniser"); return false }
+        mode = .listening; let t = Timer(timeInterval: 0.03, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.poll() } }; RunLoop.main.add(t, forMode: .common); tick = t
+        func play(_ s: String, _ loud: Float, then pause: Double = 3) async {
+            let r = s.isEmpty ? (samples: [Float](), rate: 24_000.0) : await Mouth.recording(s), step = Int(r.rate * 0.02); var top: Float = 0
+            for i in stride(from: 0, to: r.samples.count - step, by: step) { top = max(top, sqrt(r.samples[i..<i + step].reduce(0) { $0 + $1 * $1 } / Float(step))) }
+            let all = r.samples.map { $0 * loud / max(top, 1e-6) } + [Float](repeating: 0, count: Int(r.rate * pause))
+            _ = await ear.play(all.map { $0 + Float.random(in: -0.0005...0.0005) }, r.rate, into: f, live: true)
+        }
+        func check(_ what: String, commits c: Int, skipped s: Int?, hint: Bool? = false, whole: String? = nil, _ run: () async -> Void) async {
+            voice = Loudness(); faint = nil; quiet = false; heard = ""; let a = (commits, skipped); var shown = false
+            let w = $quiet.sink { shown = shown || $0 }; await run(); w.cancel()
+            let ok = commits - a.0 == c && skipped - a.1 == s ?? skipped - a.1 && shown == hint ?? shown && whole.map { Reflex.normalize(heard).hasSuffix(Reflex.normalize($0)) } ?? true; good = good && ok
+            print("\(ok ? "ok  " : "FAIL") \(what)  taken \(commits - a.0), skipped \(skipped - a.1), hint \(shown), last heard: \(heard)"); fflush(stdout)
+        }
+        if half != "2" {
+            await check("a normal voice counts", commits: 1, skipped: 0) { await play(one, 0.12) }
+            await check("a soft voice counts", commits: 1, skipped: 0) { await play(two, 0.045) }
+            await check("a faint one does not", commits: 0, skipped: 1, hint: true) { await play(one, 0.015) }
+            await check("unless it is said twice", commits: 1, skipped: 1, hint: true) { await play(two, 0.02); await play(two, 0.02) }
+            await check("a faint word does not spoil the sentence after it", commits: 1, skipped: nil, hint: nil, whole: one) { await play(L("今天下雨", "It is raining"), 0.015, then: 0); await play(one, 0.12) }
+        }
+        if half != "1" {
+            await check("stop counts even when faint", commits: 1, skipped: 0) { await play(L("停下", "Stop"), 0.02) }
+            await check("its own voice does not", commits: 0, skipped: 0) { mouth.began(cloudy); await play(cloudy, 0.045, then: 0.3); mouth.ended(); await play("", 0, then: 3) }
+            await check("nor faint words while it speaks", commits: 0, skipped: 1) { mouth.began(done); await play(two, 0.01, then: 0.3); mouth.ended(); await play("", 0, then: 3) }
+            await check("somebody who interrupts it does", commits: 1, skipped: 0) { mouth.began(done); await play(one, 0.12); mouth.ended() }
+        }
+        tick?.invalidate(); tick = nil; ear.stop(); return good
     }
 
     /// Runs typed commands without the microphone, for `--probe-do`.
@@ -251,14 +290,27 @@ import DiveCore
         if h.text != fixed.raw { fixed = (h.text, tidy(h.text)) }
         h.text = fixed.text
         guard !Reflex.normalize(h.text).isEmpty else { return }
-        if mouth.isEcho(h.text) { if now - h.changedAt > 0.8 { ear.consume(); Log.note("own voice skipped") }; return }
+        let command = Reflex.match(h.text)?.command, stops = command == .stop || command == .cancel, own = mouth.spoken(from: h.from, to: h.to); level = h.loud
+        // The recogniser is often later than the 1.2 s that `isEcho` looks back, and may write other characters. What is loud was the person, though, perhaps reading out what they want.
+        if mouth.isEcho(h.text) || !stops && voice.isSoft(h.loud) && own.map({ Echo.matches(h.text, said: $0) || Echo.sounds(h.text, like: $0) }) == true {
+            if now - h.changedAt > 0.8 { ear.consume(); Log.note("own voice skipped, " + String(format: "level %.4f", h.loud)) }; return
+        }
+        // Too faint for somebody at this Mac. "Stop" always counts.
+        if !stops, voice.isFaint(h.loud) {
+            if own == nil, let f = faint, now - f.at < 12, h.text.count > 1, !Reflex.isFiller(h.text), Echo.sounds(h.text, like: f.text) { voice.allow(h.loud); faint = nil; Log.note("faint, but said twice") }
+            else {
+                // Not while somebody is talking right now: their first words would be lost with it.
+                let still = now - h.changedAt; if still > 4 || still > 1.2 && h.latest < voice.least { skip(h.text, h.loud, own: own != nil, now) }
+                return
+            }
+        }
         if mouth.isSpeaking { mouth.stop() }   // the person started talking
         let silence = now - h.voiceAt
         let stable = now - h.changedAt + (h.settled && silence > 0.15 ? 0.12 : 0)   // finalised text will not change by itself
         // Stopping is never joined to the sentence before it and needs the least quiet.
-        if let c = Reflex.match(h.text)?.command, c == .stop || c == .cancel {
+        if stops {
             heard = h.text
-            if stable >= 1 || stable >= 0.12 && silence >= (c == .stop ? 0.2 : 0.45) { carry = ""; commit(h.text, stable, silence, "stop") }
+            if stable >= 1 || stable >= 0.12 && silence >= (command == .stop ? 0.2 : 0.45) { carry = ""; commit(h.text, stable, silence, "stop") }
             return
         }
         resume(at: now)
@@ -277,6 +329,13 @@ import DiveCore
         case .commit: commit(text, stable, silence, phrase ? "phrase" : known == nil ? "quiet" : "model")
         }
     }
+    /// Forgets words that were too faint. The window says so, unless the app is busy or it was most likely its own voice.
+    private func skip(_ text: String, _ l: Float, own: Bool, _ now: Double) {
+        ear.consume(); skipped += 1; faint = own ? nil : (text, now)
+        Log.note("too faint, skipped, " + String(format: "level %.4f under %.4f", l, voice.least) + (own ? ", while speaking" : ""))
+        guard !own, task == nil || question != nil, !mouth.isSpeaking, !Reflex.isFiller(text) else { return }
+        quiet = true; hush?.cancel(); hush = Task { try? await Task.sleep(for: .seconds(4)); if !Task.isCancelled { quiet = false } }
+    }
     /// Words right after a sentence was taken as finished belong to it, as long as nothing has been done or answered yet: the two parts become one request.
     private func resume(at now: Double) {
         guard let c = committed else { return }
@@ -288,8 +347,9 @@ import DiveCore
         Log.note("sentence goes on, joined")
     }
     private func commit(_ text: String, _ stable: Double, _ silence: Double, _ why: String) {
-        let l = ear.level; ear.consume()
-        Log.note("utterance committed, stable \(Int(stable * 1000)) ms, silence \(Int(silence * 1000)) ms, \(why), " + String(format: "level %.4f over %.4f", l.peak, l.floor))
+        let l = ear.level; ear.consume(); quiet = false; faint = nil; commits += 1
+        if !voice.isFaint(level) { voice.heard(level); if hands.rehearse == nil { UserDefaults.standard.set(voice.usual, forKey: "voiceLevel") } }
+        Log.note("utterance committed, stable \(Int(stable * 1000)) ms, silence \(Int(silence * 1000)) ms, \(why), " + String(format: "level %.4f over %.4f, words %.4f", l.peak, l.floor, level))
         carry = ""; let before = said
         submit(text, spoken: true)
         committed = said != before || Reflex.isFiller(text) || Reflex.match(text) != nil ? nil : (text, CACurrentMediaTime(), said)

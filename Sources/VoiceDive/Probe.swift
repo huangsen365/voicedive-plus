@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import DiveCore
 import SwiftUI
 
 /// Checks that need a window, the keyboard or the network, run by hand: `--probe-panel`, `--probe-link`, `--probe-keys`.
@@ -8,7 +9,7 @@ import SwiftUI
 
     /// The small window has to come back to exactly where it was, however often it grows and shrinks. It is kept underneath the desktop picture.
     static func panel() async -> Bool {
-        let agent = Agent(), p = Panel { HUD(agent: agent, place: $0, start: {}, setUp: {}) }; agent.mouth.enabled = false; var good = true
+        let agent = Agent(), p = Panel { HUD(agent: agent, place: $0, start: {}, setUp: {}) }; agent.mouth.enabled = false; var good = true; p.pretend = false   // wherever the real mouse is
         p.show(); p.level = NSWindow.Level(Int(CGWindowLevelForKey(.desktopWindow)) - 1); p.ignoresMouseEvents = true
         try? await Task.sleep(for: .milliseconds(500)); let s = NSScreen.screens[0].visibleFrame
         let places = [("top right", NSPoint(x: s.maxX - p.frame.width - 16, y: s.maxY - 60), true), ("top left", NSPoint(x: s.minX + 20, y: s.maxY - 60), false), ("bottom right", NSPoint(x: s.maxX - p.frame.width, y: s.minY), true),
@@ -25,6 +26,14 @@ import SwiftUI
             }
             good = check(name, ok, "\(was) → \(wide) → \(p.frame)") && good
         }
+        // The figures of the last session make the strip wider, and not by whole points. It is dragged, and has to come back to that place.
+        agent.used = Usage(tokens: 48_210, cost: 0.0063, seconds: 754, sessions: 1); try? await Task.sleep(for: .milliseconds(500))
+        for (name, at, _) in places.prefix(2) {
+            p.setFrameOrigin(NSPoint(x: at.x - (name == "top right" ? 120 : 0), y: at.y)); try? await Task.sleep(for: .milliseconds(60)); let was = p.frame
+            agent.mode = .listening; try? await Task.sleep(for: .milliseconds(500)); agent.mode = .off; try? await Task.sleep(for: .milliseconds(500))
+            good = check("with figures, \(name)", abs(p.frame.minX - was.minX) < 1.5 && abs(p.frame.maxY - was.maxY) < 1.5 && abs(was.minX - at.x + (name == "top right" ? 120 : 0)) < 1.5, "\(was) → \(p.frame)") && good
+        }
+        agent.used = Usage(); try? await Task.sleep(for: .milliseconds(500))
         // The cross: the strip grows to the left and nothing else moves, also after it was dragged with the mouse on it.
         for (name, at, right) in places {
             p.pretend = false; p.hover(); try? await Task.sleep(for: .milliseconds(360)); p.setFrameOrigin(at); try? await Task.sleep(for: .milliseconds(60)); let was = p.frame
