@@ -1,6 +1,6 @@
 #!/bin/sh
-# Installs VoiceDive Plus, or updates it. Made for AI agents and for people who like the terminal. The repository is private, so GitHub's own tool has to be signed in:
-#   gh api -H "Accept: application/vnd.github.raw" repos/huangsen365/voicedive-plus/contents/scripts/install.sh | sh
+# Installs VoiceDive Plus, or updates it. Made for AI agents and for people who like the terminal:
+#   curl -fsSL https://raw.githubusercontent.com/huangsen365/voicedive-plus/main/scripts/install.sh | sh
 # It downloads the latest release, checks its signature, puts it into Applications and opens it.
 # It needs no password, changes no system setting and touches nothing but "VoiceDive Plus.app". The original VoiceDive may stay; only one of the two runs at a time.
 # VOICEDIVE_ZIP=<file> installs a VoiceDive-Plus.zip that was downloaded before.
@@ -26,9 +26,9 @@ fetch() {
 
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; Z=$T/VoiceDive-Plus.zip
 if [ -n "${VOICEDIVE_ZIP:-}" ]; then cp "$VOICEDIVE_ZIP" "$Z" || fail "$VOICEDIVE_ZIP could not be read."   # a file that is already here
+elif fetch || fetch --noproxy '*'; then :
 elif command -v gh >/dev/null 2>&1 && gh release download -R "$REPO" -p VoiceDive-Plus.zip -O "$Z" --clobber 2>/dev/null; then :
-elif fetch || fetch --noproxy '*'; then :   # works only if the repository is public one day
-else fail "the download from github.com/$REPO did not work. The repository is private: run 'gh auth login' with an account that was invited to it, or download VoiceDive-Plus.zip in the browser and run this again with VOICEDIVE_ZIP=<that file>."; fi
+else fail "the download from github.com/$REPO did not work. Check the network, or download VoiceDive-Plus.zip in the browser and run this again with VOICEDIVE_ZIP=<that file>."; fi
 
 ditto -x -k "$Z" "$T/new" 2>/dev/null || fail "the download is damaged. Run this again."
 NEW="$T/new/VoiceDive Plus.app"

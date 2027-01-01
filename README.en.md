@@ -15,11 +15,11 @@
 **The easy way: send this to your AI agent**
 
 ```text
-Install VoiceDive Plus for me and follow INSTALL.md in the project to the end: https://github.com/huangsen365/voicedive-plus (a private repository, read it with gh signed in to my GitHub account)
+Install VoiceDive Plus for me and follow INSTALL.md in the project to the end: https://github.com/huangsen365/voicedive-plus
 ```
 
 <p>
-  or <a href="../../releases/latest/download/VoiceDive-Plus.zip"><strong>⬇️ download VoiceDive-Plus.zip</strong></a> (about 2 MB; sign in to GitHub in the browser first)
+  or <a href="../../releases/latest/download/VoiceDive-Plus.zip"><strong>⬇️ download VoiceDive-Plus.zip</strong></a> (about 2 MB)
 </p>
 
 <p>
@@ -167,12 +167,10 @@ VoiceDive splits every utterance across three lanes — **Local Zero-Cost**, **F
 Open any AI agent you already have: **Grok Bot, Codex, Antigravity, Claude Code, Orca** or another one that can run commands on your Mac. Send it this:
 
 ```text
-Install VoiceDive Plus for me and follow INSTALL.md in the project to the end: https://github.com/huangsen365/voicedive-plus (a private repository, read it with gh signed in to my GitHub account)
+Install VoiceDive Plus for me and follow INSTALL.md in the project to the end: https://github.com/huangsen365/voicedive-plus
 ```
 
 It will ask whether it may use the network and run a command. Say yes; Codex asks two or three times. It downloads the app, checks the signature, puts it into Applications and opens it.
-
-> The repository is private: your GitHub account has to be invited first, and `gh` on that Mac has to be signed in (the agent will tell you how).
 
 ### Step 2: Click through the setup window
 
@@ -194,7 +192,7 @@ No agent can do these for you:
 <details>
 <summary><strong>No agent at hand? Download it yourself</strong></summary>
 
-1. **[Download VoiceDive-Plus.zip](../../releases/latest/download/VoiceDive-Plus.zip)**, a little over 2 MB. The browser has to be signed in to an invited GitHub account, otherwise you get a 404.
+1. **[Download VoiceDive-Plus.zip](../../releases/latest/download/VoiceDive-Plus.zip)**, a little over 2 MB.
 2. Unpack it, drag `VoiceDive Plus.app` into Applications and open it.
 3. macOS stops it the first time. Go to **System Settings › Privacy & Security**, scroll down and click **Open Anyway**. It won't stop this version again. This version carries a self-made signature and is not notarised by Apple.
 
@@ -203,16 +201,16 @@ No agent can do these for you:
 <details>
 <summary><strong>Two more ways: one-line command or build from source</strong></summary>
 
-**One-line terminal install / update** (after `gh auth login`):
+**One-line terminal install / update:**
 
 ```sh
-gh api -H "Accept: application/vnd.github.raw" repos/huangsen365/voicedive-plus/contents/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/huangsen365/voicedive-plus/main/scripts/install.sh | sh
 ```
 
 **Build from source** (no Xcode needed, Apple's Command Line Tools are enough: `xcode-select --install`):
 
 ```sh
-gh repo clone huangsen365/voicedive-plus
+git clone https://github.com/huangsen365/voicedive-plus.git
 cd voicedive-plus
 scripts/bundle-plus.sh
 open "build/VoiceDive Plus.app"

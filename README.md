@@ -15,11 +15,11 @@
 **最省事的装法：把这句话发给你的 AI Agent**
 
 ```text
-帮我自动化安装 VoiceDive Plus，照着项目里的 INSTALL.md 一步步做完：https://github.com/huangsen365/voicedive-plus （私人仓库，用 gh 登录我的 GitHub 账号来读取）
+帮我自动化安装 VoiceDive Plus，照着项目里的 INSTALL.md 一步步做完：https://github.com/huangsen365/voicedive-plus
 ```
 
 <p>
-  或者 <a href="../../releases/latest/download/VoiceDive-Plus.zip"><strong>⬇️ 直接下载 VoiceDive-Plus.zip</strong></a>（约 2 MB，要先在浏览器里登录 GitHub）
+  或者 <a href="../../releases/latest/download/VoiceDive-Plus.zip"><strong>⬇️ 直接下载 VoiceDive-Plus.zip</strong></a>（约 2 MB）
 </p>
 
 <p>
@@ -169,12 +169,10 @@ VoiceDive 采用「**本地零成本通道 + 快脑决策模型 + 慢脑多模�
 打开你手头任意一个 AI Agent，**Grok Bot、Codex、Antigravity、Claude Code、Orca** 都行，能在你这台 Mac 上运行命令就可以。把下面这句话发给它：
 
 ```text
-帮我自动化安装 VoiceDive Plus，照着项目里的 INSTALL.md 一步步做完：https://github.com/huangsen365/voicedive-plus （私人仓库，用 gh 登录我的 GitHub 账号来读取）
+帮我自动化安装 VoiceDive Plus，照着项目里的 INSTALL.md 一步步做完：https://github.com/huangsen365/voicedive-plus
 ```
 
 它会来问你能不能联网、能不能运行命令，都点允许，Codex 大概问两三次。下载、核对签名、放进「应用程序」、打开，全是它的事。
-
-> 这是私人仓库：你的 GitHub 账号要先被邀请进来，那台 Mac 上的 `gh` 也要登录好（Agent 会告诉你怎么登录）。
 
 ### 第二步：照着弹出的窗口点几下
 
@@ -196,7 +194,7 @@ VoiceDive 采用「**本地零成本通道 + 快脑决策模型 + 慢脑多模�
 <details>
 <summary><strong>手边没有 Agent？直接下载安装包</strong></summary>
 
-1. 点击下载：**[VoiceDive-Plus.zip](../../releases/latest/download/VoiceDive-Plus.zip)**，2 MB 出头。浏览器要登录被邀请的 GitHub 账号，否则会显示 404。
+1. 点击下载：**[VoiceDive-Plus.zip](../../releases/latest/download/VoiceDive-Plus.zip)**，2 MB 出头。
 2. 解压，将 `VoiceDive Plus.app` 拖进「应用程序」并双击打开。
 3. 首次打开会被系统拦一下，前往 **「系统设置 › 隐私与安全性」**，往下翻点 **「仍要打开」**，这个版本之后就不会再拦。这个版本用的是自制签名，没有苹果公证。
 
@@ -205,16 +203,16 @@ VoiceDive 采用「**本地零成本通道 + 快脑决策模型 + 慢脑多模�
 <details>
 <summary><strong>还有两种装法：终端一行命令 / 从源码编译</strong></summary>
 
-**终端一行命令**（要先 `gh auth login`；下载、验签、安装或更新一步到位）：
+**终端一行命令**（下载、验签、安装或更新一步到位）：
 
 ```sh
-gh api -H "Accept: application/vnd.github.raw" repos/huangsen365/voicedive-plus/contents/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/huangsen365/voicedive-plus/main/scripts/install.sh | sh
 ```
 
 **从源码编译**（不用装 Xcode，有苹果的命令行工具就行：`xcode-select --install`）：
 
 ```sh
-gh repo clone huangsen365/voicedive-plus
+git clone https://github.com/huangsen365/voicedive-plus.git
 cd voicedive-plus
 scripts/bundle-plus.sh
 open "build/VoiceDive Plus.app"
