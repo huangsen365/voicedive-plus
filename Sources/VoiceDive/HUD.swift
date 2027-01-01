@@ -22,7 +22,8 @@ struct HUD: View {
     var body: some View {
         Group { if on { session } else { strip } }
             .fixedSize(horizontal: !on, vertical: true)
-            .onGeometryChange(for: CGSize.self) { $0.size } action: { place.fit($0) }
+            // When a session starts in the same moment as the window appears, the size of the strip is reported last although it is already gone.
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { [agent, place] s in if (s.width >= Panel.wide) == (agent.mode != .off) { place.fit(s) } }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: place.right || (!on && place.hold) ? .topTrailing : .topLeading)
             .glassEffect(.regular, in: .rect(cornerRadius: 22))
             .tint(Look.blue)

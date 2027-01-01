@@ -174,4 +174,29 @@ import SwiftUI
             Log.note("sure: \(said) t=\(t) http \((a as? HTTPURLResponse)?.statusCode ?? 0) → \(((c["message"] as? [String: Any])?["content"] as? String) ?? "") | " + l.joined(separator: " | "))
         }
     }
+
+    /// The app was opened and the session starts in the same moment: the window has to have the size of what it shows, from the first second on. Without the microphone, and underneath the desktop picture.
+    static func launch(_ p: Panel, _ agent: Agent) {
+        p.level = NSWindow.Level(Int(CGWindowLevelForKey(.desktopWindow)) - 1); p.ignoresMouseEvents = true; agent.mouth.enabled = false; agent.hints = false
+        var asked: [CGSize] = [], good = true; let fit = p.place.fit; p.place.fit = { asked.append($0); fit($0) }
+        func session(_ on: Bool) { agent.used = Usage(sessions: 1); agent.mode = on ? .starting : .off; agent.reply = on ? L("正在准备…", "Getting ready…") : ""; agent.heard = "" }
+        session(true)
+        Task { @MainActor in
+            @MainActor func look(_ what: String, wide: Bool, after ms: Int = 700) async {
+                try? await Task.sleep(for: .milliseconds(ms)); let f = p.frame.size, a = asked.last ?? .zero
+                let ok = (f.width == Panel.wide) == wide && abs(f.width - a.width) < 1 && abs(f.height - a.height) < 1; good = good && ok
+                print("\(ok ? "ok  " : "FAIL") \(what)  window \(Int(f.width))×\(Int(f.height)), asked for \(asked.map { "\(Int($0.width))×\(Int($0.height))" }.joined(separator: " "))"); fflush(stdout); asked = asked.suffix(1)
+            }
+            await look("just opened", wide: true)
+            agent.mode = .listening; agent.reply = L("说吧，我在听", "Go ahead, I'm listening"); await look("listening", wide: true)
+            agent.heard = "你好"; agent.reply = "你好，有什么可以帮你"; await look("heard something", wide: true)
+            session(false); await look("session over", wide: false)
+            session(true); await look("second session", wide: true)
+            session(false); await look("over again", wide: false)
+            session(true); session(false); await look("started and ended at once", wide: false)
+            session(true); try? await Task.sleep(for: .milliseconds(20)); session(false); await look("ended after 20 ms", wide: false)
+            session(false); try? await Task.sleep(for: .milliseconds(20)); session(true); await look("started after 20 ms", wide: true)
+            exit(good ? 0 : 1)
+        }
+    }
 }

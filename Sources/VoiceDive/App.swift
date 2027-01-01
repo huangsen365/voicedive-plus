@@ -45,6 +45,7 @@ import DiveCore
         guard Setup.finished else { openSetup(); return }
         panel.show()   // stays when a session ends; only the menu puts it away
         if CommandLine.arguments.contains("--probe-hover") { Task { await ProbeLong.hover(panel) }; return }
+        if CommandLine.arguments.contains("--probe-launch") { ProbeLong.launch(panel, agent); return }
         if !CommandLine.arguments.contains("--quiet") { toggle() }   // an update in the background must not switch the microphone on
     }
     func applicationWillTerminate(_ n: Notification) { if agent.mode != .off { agent.end() }; ProbeLong.goHome() }   // the last minutes count as well

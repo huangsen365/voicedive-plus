@@ -52,6 +52,7 @@ swift build && scripts/rehearse.sh "打开张伟的聊天" "他说了什么"
 | 参数 | 用途 |
 |---|---|
 | `--probe-panel` | 检查小窗伸缩后是否回到原位 |
+| `-setupDone 1 --quiet --probe-launch` | 检查刚打开就开始会话时小窗的大小；先退出正在用的 VoiceDive Plus |
 | `--probe-link` | 检查浏览器连接的流程 |
 | `--probe-keys` | 用真的键盘事件检查 Q + 空格，终端要有辅助功能权限；事件会被拦下，不会打进任何应用 |
 | `--fresh` | 当作还没有密钥来启动，用来看首次引导 |
