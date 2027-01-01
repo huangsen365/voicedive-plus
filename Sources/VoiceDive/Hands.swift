@@ -13,6 +13,9 @@ final class Hands: @unchecked Sendable {
     let apps: AppIndex
     /// When set, actions are only reported here and nothing is sent to the system.
     var rehearse: (@Sendable (Action) -> Void)?
+    /// Lets a click through this app's own floating window and, with false, makes the window solid again. Without it a click meant for something underneath
+    /// once pressed the microphone button, and the app was mute from then on.
+    var stepAside: (@Sendable (Bool) -> Void)?
     init(apps: AppIndex) { self.apps = apps }
 
     var current: Int { lock.withLock { epoch } }
@@ -97,6 +100,7 @@ final class Hands: @unchecked Sendable {
     }
 
     private func click(_ p: CGPoint, _ e: Int, toggle: Bool) -> Bool {
+        stepAside?(true); defer { if let stepAside { q.asyncAfter(deadline: .now() + 0.08) { stepAside(false) } } }   // the click needs a moment to arrive
         let from = CGEvent(source: nil)?.location ?? p
         for s in 1...6 {   // a short glide, so the person sees where it goes
             guard live(e) else { return false }

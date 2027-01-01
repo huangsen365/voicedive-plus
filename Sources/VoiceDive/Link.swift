@@ -3,6 +3,7 @@ import CryptoKit
 import Network
 import DiveCore
 
+/// Gets a key for the provider in use. DeepSeek's is pasted.
 /// Signs in to OpenRouter in the browser and gets a key for this Mac, so nobody has to copy one.
 /// The browser comes back to a one-time address on this Mac; only this app knows the verifier that turns the code into a key.
 @MainActor final class Link: ObservableObject {
@@ -11,6 +12,10 @@ import DiveCore
     private let brain: Brain
     private var listener: NWListener?, verifier = "", state = "", giveUp: Task<Void, Never>?
     init(_ b: Brain) { brain = b; if b.key != nil { step = .done } }
+    var provider: Provider { brain.provider }
+    func use(_ p: Provider) { guard p != brain.provider else { return }; close(); brain.use(p); step = brain.key == nil ? .idle : .done; if brain.key != nil { Task { await brain.warm() } } }
+    /// Makes room for another key; the old one stays until the new one is accepted.
+    func replace() { close(); step = .idle }
 
     static func random() -> String { Data((0..<32).map { _ in UInt8.random(in: 0...255) }).urlSafe }
     static func challenge(_ v: String) -> String { Data(SHA256.hash(data: Data(v.utf8))).urlSafe }
@@ -59,22 +64,24 @@ import DiveCore
         } }
     }
     private func trade(_ code: String, _ v: String) async {
-        if let k = await brain.redeem(code: code, verifier: v), Keychain.write(k) { accept() } else { step = .failed(L("OpenRouter 没有给出密钥，再试一次，或者粘贴密钥", "OpenRouter gave no key. Try again, or paste one")) }
+        if let k = await brain.redeem(code: code, verifier: v), Keychain.write(k, .openrouter) { accept() } else { step = .failed(L("OpenRouter 没有给出密钥，再试一次，或者粘贴密钥", "OpenRouter gave no key. Try again, or paste one")) }
     }
-    /// Checks a pasted key with OpenRouter before keeping it.
+    /// Checks a pasted key with the provider before keeping it.
     func paste(_ s: String) {
         let k = s.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !k.isEmpty else { return }
-        close(); step = .checking
+        close(); step = .checking; let p = brain.provider
         Task {
-            switch await brain.accepts(k) {
-            case false: step = .failed(L("这个密钥 OpenRouter 不认，检查一下是否复制完整", "OpenRouter does not know this key. Was all of it copied?"))
-            case nil: step = .failed(L("连不上 OpenRouter，检查一下网络", "OpenRouter cannot be reached. Check the network"))
-            default: if Keychain.write(k) { accept() } else { step = .failed(L("没能存进钥匙串", "The key could not be saved in the keychain")) }
+            let ok = await brain.accepts(k, p)
+            guard p == brain.provider else { return }   // changed over in the meantime
+            switch ok {
+            case false: step = .failed(L("这个密钥 \(p.name) 不认，检查一下是否复制完整", "\(p.name) does not know this key. Was all of it copied?"))
+            case nil: step = .failed(L("连不上 \(p.name)，检查一下网络", "\(p.name) cannot be reached. Check the network"))
+            default: if Keychain.write(k, p) { accept() } else { step = .failed(L("没能存进钥匙串", "The key could not be saved in the keychain")) }
             }
         }
     }
-    private func accept() { brain.key = Keychain.read(); step = .done; Task { await brain.warm() } }
+    private func accept() { brain.key = Keychain.read(brain.provider); step = .done; Task { await brain.warm() } }
 
     private static func html(ok: Bool) -> String {
         """

@@ -7,11 +7,12 @@ struct HUD: View {
     @ObservedObject var agent: Agent
     @ObservedObject var place: Place
     let start: () -> Void, setUp: () -> Void
+    var quit: () -> Void = {}
     @State private var typed = ""
     @FocusState private var field: Bool
 
     /// Which side of the window stays where it is when the width changes, and the size the content asks for.
-    final class Place: ObservableObject { @Published var right = true; @Published var typing = false; @Published var dark = false; var fit: (CGSize) -> Void = { _ in } }
+    final class Place: ObservableObject { @Published var right = true; @Published var typing = false; @Published var dark = false; @Published var over = false; @Published var hold = false; var fit: (CGSize) -> Void = { _ in } }
 
     private var on: Bool { agent.mode != .off }
     private var busy: Bool { agent.mode == .thinking || agent.mode == .acting }
@@ -22,13 +23,23 @@ struct HUD: View {
         Group { if on { session } else { strip } }
             .fixedSize(horizontal: !on, vertical: true)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { place.fit($0) }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: place.right ? .topTrailing : .topLeading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: place.right || (!on && place.hold) ? .topTrailing : .topLeading)
             .glassEffect(.regular, in: .rect(cornerRadius: 22))
             .tint(Look.blue)
             .id(place.dark)
     }
 
+    /// With the mouse over it the strip grows to the left by `Panel.slot` and shows a cross there. Everything else stays where it is, so nothing moves while someone aims at a button.
     private var strip: some View {
+        HStack(spacing: 0) {
+            if place.over {
+                Button(action: quit) { Image(systemName: "xmark") }.buttonStyle(Dot()).help(L("退出 VoiceDive Plus", "Quit VoiceDive Plus")).accessibilityLabel(L("退出 VoiceDive Plus", "Quit VoiceDive Plus"))
+                    .padding(.leading, 8).padding(.trailing, Panel.slot - 34).transition(.opacity.animation(.easeOut(duration: 0.18)))
+            }
+            talk
+        }
+    }
+    private var talk: some View {
         HStack(spacing: 9) {
             Wave(motion: .still).frame(width: 19, height: 20)
             HStack(spacing: 4) { Key(name: "Q"); Key(name: L("空格", "Space")); Text(L("说话", "Talk")).font(.system(size: 13)).foregroundStyle(.secondary).padding(.leading, 2) }
@@ -60,7 +71,7 @@ struct HUD: View {
                     else if agent.hints, agent.heard.isEmpty, agent.mode == .listening, !agent.muted { Text(L("试着说：往下滑 · 打开备忘录 · \(agent.example)", "Try: Scroll down · Open Notes · \(agent.example)")).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
                 }.padding(.leading, 37).padding(.trailing, 8).padding(.bottom, 2)
             }
-            TimelineView(.periodic(from: .now, by: 1)) { _ in Text(agent.usedNow.text).font(.system(size: 11)).monospacedDigit().foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 8).padding(.top, -4).help(L("这次会话的时长、token 和花费。合计在菜单栏图标的“用量统计”里", "Time, tokens and money of this session. Totals are under Statistics in the menu bar icon")) }
+            TimelineView(.periodic(from: .now, by: 1)) { _ in Text(agent.usedNow.text).font(.system(size: 11)).monospacedDigit().foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 8).padding(.top, -4).help(L("这次会话的时长、token 和花费。合计在右键菜单的“用量统计”里", "Time, tokens and money of this session. Right-click for the totals, under Statistics")) }
             if !agent.missing.isEmpty || agent.keyless {
                 HStack(spacing: 8) {
                     Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange)
@@ -96,15 +107,42 @@ struct HUD: View {
 
 final class Panel: NSPanel {
     static let wide: CGFloat = 380
+    /// How much the strip grows for the cross.
+    static let slot: CGFloat = 26
     let place = HUD.Place()
     override var canBecomeKey: Bool { true }
+    /// Off only in a test that shows what happens without it.
+    static var shielded = true
+    /// For `Hands.stepAside`; several clicks may overlap.
+    private var aside = 0
+    func step(aside on: Bool) { guard Self.shielded else { return }; aside = max(0, aside + (on ? 1 : -1)); ignoresMouseEvents = aside > 0 }
+    /// The buttons here are for people. A click of this app that still ends up here is dropped.
+    override func sendEvent(_ e: NSEvent) {
+        if Self.shielded, [.leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp].contains(e.type), e.cgEvent?.getIntegerValueField(.eventSourceUserData) == Hands.tag { Log.note("own click on the own window dropped"); return }
+        // The menu of the menu bar icon opens here as well, because macOS hides that icon when the menu bar is full. A text field keeps its own menu.
+        if e.type == .rightMouseDown || (e.type == .leftMouseDown && e.modifierFlags.contains(.control)), let m = menu, let v = contentView, !(v.hitTest(e.locationInWindow).map { $0 is NSText || $0 is NSTextField } ?? false) {
+            NSMenu.popUpContextMenu(m, with: e, for: v); hover(); return
+        }
+        super.sendEvent(e)
+    }
+    /// SwiftUI's own hovering is not reliable while another app is in front, and here another app always is.
+    override func mouseEntered(with e: NSEvent) { hover() }
+    override func mouseExited(with e: NSEvent) { hover() }
+    /// While the strip is still growing, the room it is about to take counts as well; otherwise a quick move to the cross would make it go away again.
+    func hover() {
+        let now = pretend ?? (isVisible && (frame.contains(NSEvent.mouseLocation) || (place.over && target?.contains(NSEvent.mouseLocation) == true)))
+        if place.over != now { place.hold = true; place.over = now }
+    }
+    /// In a test, where the mouse is said to be.
+    var pretend: Bool?
     init(_ v: (HUD.Place) -> some View) {
         super.init(contentRect: NSRect(x: 0, y: 0, width: 200, height: 44), styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
         isFloatingPanel = true; level = .statusBar; backgroundColor = .clear; isOpaque = false; hasShadow = true; becomesKeyOnlyIfNeeded = true
         isMovableByWindowBackground = true; hidesOnDeactivate = false; collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         spot = UserDefaults.standard.string(forKey: "panelAt").map(NSPointFromString)
         if let p = spot { place.right = UserDefaults.standard.object(forKey: "panelRight") as? Bool ?? (screen(of: p).map { p.x + Self.wide / 2 > $0.frame.midX } ?? true) }
-        let h = NSHostingView(rootView: v(place)); h.sizingOptions = []; contentView = h
+        let h = NSHostingView(rootView: v(place)); h.sizingOptions = []; contentView = h; allowsToolTipsWhenApplicationIsInactive = true
+        h.addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
         place.fit = { [weak self] s in self?.fit(s) }
         // Glass keeps the light or dark look it first had when the Mac changes over during a session, so it is made anew then.
         look = NSApp.observe(\.effectiveAppearance, options: [.initial]) { [place] a, _ in MainActor.assumeIsolated { place.dark = a.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua } }
@@ -118,25 +156,28 @@ final class Panel: NSPanel {
     private var spot: NSPoint?
     private var look: NSKeyValueObservation?
     private var placing = 0, size = NSSize(width: 200, height: 44)
+    /// The part of the present width that the cross takes.
+    private var lead: CGFloat = 0
     private func screen(of p: NSPoint) -> NSScreen? { NSScreen.screens.first { $0.frame.insetBy(dx: -1, dy: -1).contains(p) } }
     @objc private func moved() {
         guard placing == 0, frame.size == size else { return }   // growing text moves the window as well; that is not the user
         place.right = screen.map { frame.midX > $0.frame.midX } ?? true
-        spot = NSPoint(x: place.right ? frame.maxX - Self.wide : frame.minX, y: frame.maxY)
+        spot = NSPoint(x: place.right ? frame.maxX - Self.wide : frame.minX + lead, y: frame.maxY)
         UserDefaults.standard.set(NSStringFromPoint(spot!), forKey: "panelAt"); UserDefaults.standard.set(place.right, forKey: "panelRight")
     }
     /// Its place on the screen for the present size, shifted only as far as needed to stay visible.
     private var target: NSRect? {
         let there = spot.flatMap { p in screen(of: p) ?? screen(of: NSPoint(x: p.x + Self.wide, y: p.y)) }
         guard let s = (there ?? NSScreen.screens.first)?.visibleFrame else { return nil }
-        let p = there == nil ? NSPoint(x: s.maxX - Self.wide - 16, y: s.maxY - 14) : spot!, x = place.right ? p.x + Self.wide - size.width : p.x
+        let p = there == nil ? NSPoint(x: s.maxX - Self.wide - 16, y: s.maxY - 14) : spot!, x = place.right ? p.x + Self.wide - size.width : p.x - lead
         return NSRect(x: min(max(x, s.minX), s.maxX - size.width), y: min(max(p.y, s.minY + size.height), s.maxY) - size.height, width: size.width, height: size.height)
     }
     private func fit(_ s: CGSize) {
         guard s.width > 1, s.height > 1, s != size else { return }
-        size = s
+        let strips = s.width < Self.wide && size.width < Self.wide   // from strip to strip only the cross comes or goes, and that is at the left
+        size = s; lead = place.over && s.width < Self.wide ? Self.slot : 0; if s.width >= Self.wide, place.hold { place.hold = false }
         if NSEvent.pressedMouseButtons & 1 == 1, frame.contains(NSEvent.mouseLocation) {   // not out from under the user's hand
-            placing += 1; setFrame(NSRect(x: place.right ? frame.maxX - s.width : frame.minX, y: frame.maxY - s.height, width: s.width, height: s.height), display: true); placing -= 1; return
+            placing += 1; setFrame(NSRect(x: place.right || strips ? frame.maxX - s.width : frame.minX, y: frame.maxY - s.height, width: s.width, height: s.height), display: true); placing -= 1; hover(); return
         }
         guard isVisible, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, let t = target else { pin(); return }
         placing += 1
@@ -145,6 +186,6 @@ final class Panel: NSPanel {
             animator().setFrame(t, display: true)
         } completionHandler: { [weak self] in MainActor.assumeIsolated { guard let self else { return }; self.placing -= 1; if self.placing == 0 { self.pin(); self.invalidateShadow() } } }
     }
-    @objc func pin() { guard let t = target else { return }; placing += 1; setFrame(t, display: true); placing -= 1 }
-    func show() { pin(); orderFrontRegardless() }
+    @objc func pin() { guard let t = target else { return }; placing += 1; setFrame(t, display: true); placing -= 1; hover() }
+    func show() { pin(); orderFrontRegardless(); hover() }
 }

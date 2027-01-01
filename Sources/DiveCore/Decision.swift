@@ -60,6 +60,8 @@ public struct DecisionRequest: Sendable {
         ("look", L("目标大概在屏幕上，但候选里没有（例如没有文字的图标）", "The target is probably on the screen but not among the candidates (an icon without a label, for example)")),
     ] }
     private var payload: Data
+    /// The situation in words: what was said, what is on the screen and what can be done.
+    public private(set) var text: String
     public var actions: [String: Action]
 
     public init(heard: String, state: ScreenState, actions: [Action], history: [String] = [], before: [String] = [], known: [String] = [], seed: UInt64 = 1) {
@@ -80,6 +82,7 @@ public struct DecisionRequest: Sendable {
             "finished": ["type": "noul", "instructions": L("只看“用户说”这句话：它是一句已经说完的话，而不是说到一半？", "Looking only at what the user said: is it a finished sentence, rather than one cut off half way?")],
             "single": ["type": "noul", "instructions": L("只做一个动作就能满足用户这句话的全部要求？", "Does a single action satisfy everything the user asked for in this sentence?")],
         ]
+        text = s
         payload = (try? JSONSerialization.data(withJSONObject: ["state": s, "questions": q])) ?? Data("{}".utf8)
         self.actions = map
     }
@@ -110,10 +113,12 @@ public struct Decision: Sendable, Equatable {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let a = root["answers"] as? [String: Any],
               let next = a["next"] as? [String: Any], let id = next["choice"] as? String else { return nil }
         let probs = next["probabilities"] as? [String: Double] ?? [:]
-        confidence = probs[id] ?? (next["confidence"] as? Double ?? 0)
         func noul(_ k: String, _ d: Double) -> Double { ((a[k] as? [String: Any])?["noul"] as? NSNumber)?.doubleValue ?? d }
-        risky = noul("risky", 0); finished = noul("finished", 1); single = noul("single", 0)
-        usage = Usage(answer: root)
+        self.init(id: id, confidence: probs[id] ?? (next["confidence"] as? Double ?? 0), risky: noul("risky", 0), finished: noul("finished", 1), single: noul("single", 0), usage: Usage(answer: root), actions: actions)
+    }
+    /// Nil for an id that was not among the choices.
+    public init?(id: String, confidence: Double, risky: Double, finished: Double, single: Double, usage: Usage, actions: [String: Action]) {
+        self.confidence = confidence; self.risky = risky; self.finished = finished; self.single = single; self.usage = usage
         switch id {
         case "done": choice = .done
         case "answer": choice = .answer

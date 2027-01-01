@@ -32,6 +32,31 @@ final class Mouth: NSObject, AVSpeechSynthesizerDelegate {
         asked[ObjectIdentifier(u)] = Date()
         synth.speak(u)
     }
+    /// A sentence spoken into memory instead of aloud, to test the recogniser with.
+    static func recording(_ s: String) async -> (samples: [Float], rate: Double) {
+        /// Collects the pieces. The end comes as a message to the delegate; older systems send an empty piece.
+        final class Tape: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
+            let lock = NSLock(), synth = AVSpeechSynthesizer(); var samples: [Float] = [], rate = 0.0, done: CheckedContinuation<Void, Never>?
+            func add(_ p: AVAudioPCMBuffer) {
+                let n = Int(p.frameLength); if n == 0 { finish(); return }
+                lock.withLock {
+                    rate = p.format.sampleRate
+                    if let f = p.floatChannelData { samples += UnsafeBufferPointer(start: f[0], count: n) } else if let i = p.int16ChannelData { samples += UnsafeBufferPointer(start: i[0], count: n).map { Float($0) / 32768 } }
+                }
+            }
+            func finish() { let k = lock.withLock { let k = done; done = nil; return k }; k?.resume() }
+            func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) { finish() }
+            func speechSynthesizer(_ s: AVSpeechSynthesizer, didCancel u: AVSpeechUtterance) { finish() }
+        }
+        let t = Tape(), voice = AVSpeechSynthesisVoice(language: L("zh-CN", "en-US"))
+        return await within(6, else: ([], 0)) {
+            await withCheckedContinuation { k in
+                t.done = k; t.synth.delegate = t; let u = AVSpeechUtterance(string: s); u.voice = voice
+                t.synth.write(u) { b in if let p = b as? AVAudioPCMBuffer { t.add(p) } }
+            }
+            let r = t.lock.withLock { (t.samples, t.rate) }; t.synth.delegate = nil; return r
+        }
+    }
     func stop() { synth.stopSpeaking(at: .immediate); quietSince = Date(); asked = [:] }
     func speechSynthesizer(_ s: AVSpeechSynthesizer, didStart u: AVSpeechUtterance) { if let t = asked.removeValue(forKey: ObjectIdentifier(u)) { Log.note("speaking \(u.speechString.count) characters, \(Int(Date().timeIntervalSince(t) * 1000)) ms after asked to") } }
     func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) { quietSince = Date() }

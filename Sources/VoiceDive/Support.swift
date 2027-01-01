@@ -5,7 +5,7 @@ import Security
 import DiveCore
 
 enum Log {
-    static let url = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Logs/VoiceDive.log")
+    static let url = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Logs/VoiceDive Plus.log")
     private static let q = DispatchQueue(label: "log")
     /// Timings and lane names only; never what was on screen.
     static func note(_ s: String) {
@@ -41,27 +41,30 @@ enum Permission: String, CaseIterable, Identifiable {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(p)")!)
     }
     /// Screen access only takes effect in a new process.
-    static func relaunch() {
-        let c = NSWorkspace.OpenConfiguration(); c.createsNewApplicationInstance = true
-        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: c) { _, _ in DispatchQueue.main.async { NSApp.terminate(nil) } }
+    static func relaunch(_ arguments: [String] = []) {
+        let c = NSWorkspace.OpenConfiguration(); c.createsNewApplicationInstance = true; c.arguments = arguments
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: c) { _, e in
+            if let e { Log.note("could not be opened again: \((e as NSError).code)"); return }   // better this copy than none
+            DispatchQueue.main.async { NSApp.terminate(nil) }
+        }
     }
 }
 
 enum Keychain {
-    static let service = "VoiceDive", account = "openrouter"
-    private static var base: [CFString: Any] { [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: account] }
+    static let service = "VoiceDive Plus"   // not the name the official app uses, so the two never ask for each other's keys
+    private static func base(_ p: Provider) -> [CFString: Any] { [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: p.rawValue] }
     /// Set for test runs, which get the key on standard input: an unsigned build reading the keychain makes macOS ask for the password every time.
     nonisolated(unsafe) static var given: String?
-    static func read() -> String? {
+    static func read(_ p: Provider) -> String? {
         if let given { return given }
-        var q = base; q[kSecReturnData] = true
+        var q = base(p); q[kSecReturnData] = true
         var out: CFTypeRef?
         guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
         return String(data: d, encoding: .utf8)
     }
-    @discardableResult static func write(_ s: String) -> Bool {
-        SecItemDelete(base as CFDictionary)
-        var q = base; q[kSecValueData] = Data(s.trimmingCharacters(in: .whitespacesAndNewlines).utf8)
+    @discardableResult static func write(_ s: String, _ p: Provider) -> Bool {
+        SecItemDelete(base(p) as CFDictionary)
+        var q = base(p); q[kSecValueData] = Data(s.trimmingCharacters(in: .whitespacesAndNewlines).utf8)
         return SecItemAdd(q as CFDictionary, nil) == errSecSuccess
     }
 }

@@ -9,7 +9,7 @@ import DiveCore
     @Published var heard = ""
     @Published var reply = ""
     @Published var question: String?
-    @Published var muted = false { didSet { ear.muted = muted; if muted { ear.consume() } } }
+    @Published var muted = false { didSet { ear.muted = muted; if muted { ear.consume() }; if muted != oldValue { Log.note(muted ? "muted" : "unmuted") } } }
     @Published var silent = false { didSet { mouth.enabled = !silent } }   // the user has turned spoken replies off
     /// Time, tokens and money of this session, or of the last one after it is closed.
     @Published var used = Usage()
@@ -58,6 +58,9 @@ import DiveCore
     private var scrolled: (pid: Int32, title: String, area: CGRect)?   // where the last scroll worked
     private var trace: ((String) -> Void)?
     private var opening: Task<Void, Never>?   // turning the microphone and the screen on; the next session waits for it
+    private var healing: Task<Void, Never>?, healedAt = -1e9, blind = false   // see "recovery"
+    /// Whether something is open that a restart would take away.
+    var busy: () -> Bool = { false }
     private var steps = 0            // actions carried out for the latest sentence
     private var said = 0             // spoken or shown outcomes so far; a sentence must add at least one
 
@@ -77,8 +80,9 @@ import DiveCore
 
     func begin() {
         guard mode == .off else { return }
+        if blind { blind = false; if restart(quiet: false) { return } }   // the new copy starts the session
         used = Usage(sessions: 1); ledger.add(used); counted = CACurrentMediaTime(); saved = CACurrentMediaTime()
-        mode = .starting; reply = L("正在准备…", "Getting ready…"); heard = ""; deaf = false
+        mode = .starting; reply = L("正在准备…", "Getting ready…"); heard = ""; deaf = false; muted = false   // a new session always listens
         let nth = UserDefaults.standard.integer(forKey: "sessions"); if nth < 5 { UserDefaults.standard.set(nth + 1, forKey: "sessions") }; hints = nth < 5
         memory.changed = { [weak self] in self?.expectWords() }; memory.reload(); expectWords()
         checkPermissions(); keyless = brain.key == nil
@@ -113,7 +117,7 @@ import DiveCore
     }
 
     func end() {
-        opening?.cancel()
+        opening?.cancel(); healing?.cancel(); healing = nil
         permissionTimer?.invalidate(); permissionTimer = nil; warmer?.cancel(); warmer = nil
         halt(); tick?.invalidate(); tick = nil
         ear.stop(); eyes.stop()
@@ -212,11 +216,38 @@ import DiveCore
         print(memory.book.text); print("used \(brain.used.tokens) tokens, " + String(format: "$%.5f", brain.used.cost))
     }
 
+    // MARK: recovery
+
+    /// Somebody is talking and no word arrives. A new recogniser is tried first. If even a sentence made for the purpose is not understood, the whole process is beyond repair and the app opens again.
+    private func heal() {
+        Log.note("sound for \(Int(ear.unheard * 1000)) ms without a word: new recogniser")
+        if task == nil { reply = L("没听出字来，我检查一下…", "I hear you but get no words. Checking…") }
+        healing = Task {
+            await ear.renew(); let ok = await Ear.works()
+            guard !Task.isCancelled, mode != .off else { return }
+            healing = nil; healedAt = CACurrentMediaTime() + (ok ? 40 : 0); Log.note("speech self-test \(ok ? "passed" : "failed")")
+            if ok { if task == nil { reply = L("好了，请再说一遍", "Ready. Please say that again") }; return }   // or it was music, or a language it does not know
+            if !restart(quiet: false) { healedAt = CACurrentMediaTime() + 120; reply = L("这台 Mac 的语音识别没有反应，重启电脑后再试；现在可以打字", "Speech recognition on this Mac does not respond. Restart the Mac; until then you can type") }
+        }
+    }
+    /// Text in pictures can no longer be read. Without a session the app opens again at once; during one it waits for a quiet moment.
+    func lostSight() { blind = true; if mode == .off, restart(quiet: true) { blind = false } }
+    /// Opens the app again, at most once in five minutes, so that a lasting fault cannot make it go round in circles.
+    @discardableResult func restart(quiet: Bool) -> Bool {
+        let d = UserDefaults.standard, now = Date.now.timeIntervalSince1970
+        guard !busy(), now - d.double(forKey: "restartedAt") > 300 else { Log.note("no restart now"); return false }
+        d.set(now, forKey: "restartedAt"); Log.note("restarting"); reply = L("我重启一下，马上回来", "Restarting, back in a moment")
+        if mode != .off { end() }
+        Permission.relaunch(quiet ? ["--quiet"] : []); return true
+    }
+
     // MARK: hearing
 
     private func poll() {
         guard mode != .off, mode != .starting, !muted else { return }
         var h = ear.heard; let now = CACurrentMediaTime()
+        if ear.unheard > 2.5, healing == nil, now - healedAt > 20 { heal() }
+        if blind, task == nil, healing == nil, question == nil, h.text.isEmpty, now - h.voiceAt > 4 { blind = false; if restart(quiet: false) { return } }
         if h.text != fixed.raw { fixed = (h.text, tidy(h.text)) }
         h.text = fixed.text
         guard !Reflex.normalize(h.text).isEmpty else { return }

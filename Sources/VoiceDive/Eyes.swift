@@ -161,7 +161,11 @@ final class Eyes: @unchecked Sendable {
                     let id = "\(app.processIdentifier)|\(s.windowTitle)|\(win)"
                     var area = changed.isNull ? .null : changed.insetBy(dx: -12, dy: -12).intersection(win)
                     if id != textWindow || area.width * area.height > 0.5 * win.width * win.height { area = win; text = []; textWindow = id }
-                    if !area.isEmpty { text.removeAll { $0.frame.intersects(area) }; text += Self.recognise(px, area, display) }
+                    if Sight.state != .ready { textWindow = ""; area = .null }   // still being prepared, or broken: go on with the controls and do not wait
+                    if !area.isEmpty {
+                        text.removeAll { $0.frame.intersects(area) }; let found = Self.recognise(px, area, display); text += found
+                        if found.isEmpty { Sight.doubt() }
+                    }
                     let known = s.items
                     s.items += text.filter { t in !known.contains { $0.frame.contains(t.center) && ($0.name.contains(t.name) || t.name.contains($0.name)) && $0.frame.height < 80 } }
                 }
@@ -275,8 +279,8 @@ final class Eyes: @unchecked Sendable {
         let r = VNRecognizeTextRequest(); r.recognitionLevel = .accurate; r.recognitionLanguages = Lang.current == .zh ? ["zh-Hans", "en-US"] : ["en-US", "zh-Hans"]; r.usesLanguageCorrection = false
         let roi = CGRect(x: (area.minX - display.minX) / display.width, y: 1 - (area.maxY - display.minY) / display.height, width: area.width / display.width, height: area.height / display.height).intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
         guard !roi.isEmpty else { return [] }
-        r.regionOfInterest = roi
-        try? VNImageRequestHandler(cvPixelBuffer: px).perform([r])
+        r.regionOfInterest = roi; Sight.apply(to: r)
+        do { try VNImageRequestHandler(cvPixelBuffer: px).perform([r]) } catch { Sight.failed(error) }
         return (r.results ?? []).compactMap { o in
             guard let t = o.topCandidates(1).first, t.confidence > 0.3 else { return nil }
             let b = o.boundingBox

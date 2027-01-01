@@ -25,6 +25,17 @@ import SwiftUI
             }
             good = check(name, ok, "\(was) → \(wide) → \(p.frame)") && good
         }
+        // The cross: the strip grows to the left and nothing else moves, also after it was dragged with the mouse on it.
+        for (name, at, right) in places {
+            p.pretend = false; p.hover(); try? await Task.sleep(for: .milliseconds(360)); p.setFrameOrigin(at); try? await Task.sleep(for: .milliseconds(60)); let was = p.frame
+            p.pretend = true; p.hover(); try? await Task.sleep(for: .milliseconds(420)); let grown = p.frame, short = max(0, s.minX - (was.minX - Panel.slot))
+            var ok = p.place.right == right && abs(grown.width - was.width - Panel.slot) < 1 && abs(grown.maxX - was.maxX - short) < 1.5 && abs(grown.maxY - was.maxY) < 1.5
+            let dx: CGFloat = name.hasSuffix("left") ? 40 : -40; p.setFrameOrigin(NSPoint(x: grown.minX + dx, y: grown.minY)); try? await Task.sleep(for: .milliseconds(60))
+            p.pretend = false; p.hover(); try? await Task.sleep(for: .milliseconds(420)); let after = p.frame
+            ok = ok && abs(after.width - was.width) < 1 && abs(after.maxX - was.maxX - short - dx) < 1.5
+            agent.mode = .listening; try? await Task.sleep(for: .milliseconds(420)); agent.mode = .off; try? await Task.sleep(for: .milliseconds(420)); ok = ok && abs(p.frame.minX - after.minX) < 1.5
+            good = check("cross, \(name)", ok, "\(was) → \(grown) → dragged by \(dx) \(after) → after a session \(p.frame)") && good
+        }
         p.orderOut(nil); return good
     }
 

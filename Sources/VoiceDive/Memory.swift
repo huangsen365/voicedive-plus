@@ -15,7 +15,7 @@ import DiveCore
         #if DEBUG || FILM
         if let f = Film.folder { return f.appending(path: "Memory.md") }
         #endif
-        let d = URL.applicationSupportDirectory.appending(path: "VoiceDive"), names = ["记忆.md", "Memory.md"]
+        let d = URL.applicationSupportDirectory.appending(path: "VoiceDive Plus"), names = ["记忆.md", "Memory.md"]
         return d.appending(path: names.first { FileManager.default.fileExists(atPath: d.appending(path: $0).path) } ?? L(names[0], names[1]))
     }
     /// Uses a made-up document in memory only, for rehearsals.

@@ -15,36 +15,47 @@ import DiveCore
     private lazy var ask = entry(#selector(askFirst))
     private lazy var memory = entry(#selector(openMemory))
     private lazy var set = entry(#selector(openSetup))
+    private lazy var model = entry(nil)
     private lazy var language = entry(nil)
     private lazy var stats = entry(nil)
     private let quit = NSMenuItem(title: "", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 
     func applicationDidFinishLaunching(_ n: Notification) {
         NSApp.mainMenu = Self.mainMenu()
-        if Keychain.given == nil { agent.books = URL.applicationSupportDirectory.appending(path: "VoiceDive/usage.json") }
+        // The official app listens for the same Q + Space; with both open every sentence would be carried out twice.
+        for o in NSRunningApplication.runningApplications(withBundleIdentifier: "dev.voicedive.app") { o.terminate(); Log.note("the official copy was asked to quit") }
+        if Keychain.given == nil { agent.books = URL.applicationSupportDirectory.appending(path: "VoiceDive Plus/usage.json") }
         agent.silent = !(UserDefaults.standard.object(forKey: "voice") as? Bool ?? true)
         #if DEBUG || FILM
         Film.watch(agent)
         #endif
-        panel = Panel { HUD(agent: agent, place: $0, start: { [weak self] in self?.toggle() }, setUp: { [weak self] in self?.openSetup() }) }
+        panel = Panel { HUD(agent: agent, place: $0, start: { [weak self] in self?.toggle() }, setUp: { [weak self] in self?.openSetup() }, quit: { if let n = ProbeLong.crossed { ProbeLong.crossed = n + 1; return }; Log.note("quit with the cross"); NSApp.terminate(nil) }) }
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength); item.button?.image = Look.menuBar(on: false)
         let m = NSMenu(); m.delegate = self; m.autoenablesItems = false
-        for i in [talk, .separator(), window, voice, ack, ask, .separator(), memory, set, language, .separator(), stats, quit] { m.addItem(i) }
-        item.menu = m
+        for i in [talk, .separator(), window, voice, ack, ask, .separator(), memory, set, model, language, .separator(), stats, quit] { m.addItem(i) }
+        item.menu = m; panel.menu = m
+        agent.hands.stepAside = { [weak self] on in DispatchQueue.main.async { MainActor.assumeIsolated { self?.panel.step(aside: on) } } }
+        agent.busy = { [weak self] in self?.welcome != nil }
+        Sight.lost = { [weak self] in Task { @MainActor in self?.agent.lostSight() } }
+        Sight.prepare { [weak self] in Task { @MainActor in if let a = self?.agent, a.mode != .off { a.eyes.refresh(after: 0) } } }
+        if CommandLine.arguments.contains("--probe-restart") { Task { try? await Task.sleep(for: .seconds(2)); agent.restart(quiet: true) } }
         hotkey = Hotkey { [weak self] in MainActor.assumeIsolated { self?.toggle() } }
         watch = agent.$mode.map { $0 != .off }.removeDuplicates().sink { [weak self] on in self?.item.button?.image = Look.menuBar(on: on) }
         if !Setup.finished, Permission.missing.isEmpty, agent.brain.key != nil { Setup.finished = true }   // set up by an earlier version
         guard Setup.finished else { openSetup(); return }
         panel.show()   // stays when a session ends; only the menu puts it away
+        if CommandLine.arguments.contains("--probe-hover") { Task { await ProbeLong.hover(panel) }; return }
         if !CommandLine.arguments.contains("--quiet") { toggle() }   // an update in the background must not switch the microphone on
     }
-    func applicationWillTerminate(_ n: Notification) { if agent.mode != .off { agent.end() } }   // the last minutes count as well
+    func applicationWillTerminate(_ n: Notification) { if agent.mode != .off { agent.end() }; ProbeLong.goHome() }   // the last minutes count as well
     /// Opening the app again brings back whatever window belongs on the screen.
     func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows: Bool) -> Bool { if let w = welcome { w.makeKeyAndOrderFront(nil) } else if Setup.finished { panel.show() } else { openSetup() }; return false }
 
     func menuNeedsUpdate(_ m: NSMenu) {
         talk.title = agent.mode == .off ? L("开始说话", "Start Talking") : L("结束会话", "End Session"); talk.badge = NSMenuItemBadge(string: L("Q + 空格", "Q + Space")); window.title = L("显示小窗", "Show Window"); voice.title = L("语音回复", "Spoken Replies"); ask.title = L("发送、删除、付款前先问我", "Ask Before Sending, Deleting or Paying")
-        memory.title = L("记忆文档…", "Memory Document…"); set.title = L("权限与连接…", "Permissions & Connection…"); quit.title = L("退出 VoiceDive", "Quit VoiceDive")
+        memory.title = L("记忆文档…", "Memory Document…"); set.title = L("权限与连接…", "Permissions & Connection…"); quit.title = L("退出 VoiceDive Plus", "Quit VoiceDive Plus")
+        let brains = Self.brains, used = Provider.current == .openrouter ? 2 : Provider.deepseekModel == DeepSeek.pro ? 1 : 0
+        model.title = L("模型：\(brains[used])", "Model: \(brains[used])"); model.submenu = list(brains, chosen: brains[used], #selector(pickModel))
         agent.memory.reload(); let now = agent.memory.book.ack ?? Notebook.usualAck
         ack.title = L("应声：\(now)", "Answers With “\(now)”"); ack.submenu = list((Notebook.acks.contains(now) ? [] : [now]) + Notebook.acks, chosen: now, #selector(pickAck)); ack.submenu?.addItem(.separator())
         let other = entry(#selector(writeAck)); other.title = L("自己写一句…", "Something Else…"); ack.submenu?.addItem(other)
@@ -65,6 +76,15 @@ import DiveCore
         guard a.runModal() == .alertFirstButtonReturn else { return }
         let s = f.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         if agent.memory.edit({ $0.answer(with: s) }) { agent.mouth.say(s, interrupt: true) } else { NSSound.beep() }
+    }
+    private static let brains = ["DeepSeek Flash", "DeepSeek Pro", "OpenRouter"]
+    /// Takes effect with the next sentence. A provider without a key leads to the page where one is entered.
+    @objc func pickModel(_ i: NSMenuItem) {
+        guard let n = Self.brains.firstIndex(of: i.title) else { return }
+        if n < 2 { Provider.deepseekModel = n == 1 ? DeepSeek.pro : DeepSeek.flash }
+        if agent.mode != .off, Provider.current != (n == 2 ? .openrouter : .deepseek) { agent.end() }
+        setup.link.use(n == 2 ? .openrouter : .deepseek)
+        if agent.brain.key == nil { openSetup() }
     }
     @objc func pickLanguage(_ i: NSMenuItem) { if let l = Lang.allCases.first(where: { $0.name == i.title }) { use(l) } }
     /// Changes everything at once: what is shown, said and listened for.
@@ -101,7 +121,7 @@ import DiveCore
     /// Without an Edit menu ⌘V does nothing, and a key has to be pasted.
     static func mainMenu() -> NSMenu {
         let m = NSMenu(), app = NSMenu(), edit = NSMenu(title: L("编辑", "Edit"))
-        app.addItem(withTitle: L("退出 VoiceDive", "Quit VoiceDive"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        app.addItem(withTitle: L("退出 VoiceDive Plus", "Quit VoiceDive Plus"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         for (t, a, k) in [(L("剪切", "Cut"), #selector(NSText.cut(_:)), "x"), (L("拷贝", "Copy"), #selector(NSText.copy(_:)), "c"), (L("粘贴", "Paste"), #selector(NSText.paste(_:)), "v"), (L("全选", "Select All"), #selector(NSText.selectAll(_:)), "a")] { edit.addItem(withTitle: t, action: a, keyEquivalent: k) }
         for s in [app, edit] { let i = NSMenuItem(); i.submenu = s; m.addItem(i) }
         return m

@@ -8,9 +8,21 @@ if args.contains(where: { ["--gallery", "--probe-panel", "--probe-link", "--prob
 if args.contains("--rehearse") || args.contains("--probe-do") || Film.folder != nil { Keychain.given = readLine() ?? "" }
 #endif
 if args.contains("--set-key") {
-    print(Keychain.write(readLine() ?? "") ? "saved" : "failed")
+    print(Keychain.write(readLine() ?? "", .current) ? "saved" : "failed")
 } else if let i = args.firstIndex(of: "--probe-asr"), args.count > i + 1 {
     Task { do { try await Ear.probe(args[i + 1], expecting: Array(args[(i + 2)...])) } catch { print("failed: \(error)") }; exit(0) }
+    RunLoop.main.run()
+} else if let i = args.firstIndex(of: "--probe-long"), args.count > i + 1 {
+    Task { @MainActor in do { try await ProbeLong.run(args[i + 1], args.count > i + 2 ? args[i + 2] : "both") } catch { print("failed: \(error)") }; exit(0) }
+    RunLoop.main.run()
+} else if args.contains("--probe-aside") || args.contains("--probe-sight") {
+    MainActor.assumeIsolated {
+        let app = NSApplication.shared; app.setActivationPolicy(.accessory)
+        Task { if args.contains("--probe-aside") { await ProbeLong.aside() } else { await ProbeLong.sight() }; exit(0) }
+        app.run()
+    }
+} else if args.contains("--probe-sure") {
+    Task { @MainActor in await ProbeLong.sure(); exit(0) }
     RunLoop.main.run()
 } else if args.contains("--probe-spots") {   // geometry only: where a scroll would go in each open app
     MainActor.assumeIsolated {
@@ -45,6 +57,9 @@ if args.contains("--set-key") {
         app.run()
     }
 } else {
+    #if DEBUG
+    if let i = args.firstIndex(of: "--probe-heal") { Task { @MainActor in exit(await ProbeLong.heal(args.count > i + 1 ? args[i + 1] : "ears") ? 0 : 1) }; RunLoop.main.run() }
+    #endif
     #if DEBUG || FILM   // these act on what they are told, so they are no part of the app that people get
     if let i = args.firstIndex(of: "--rehearse") {
         MainActor.assumeIsolated {

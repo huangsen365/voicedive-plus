@@ -14,6 +14,12 @@ final class Ear: @unchecked Sendable {
     private var finals = "", volatile = "", volatileEnd = 0.0, changedAt = 0.0, voiceAt = 0.0, floor: Float = 0.002, peak: Float = 0
     private var samples = 0.0, rate = 16000.0, cutoff = 0.0, flushedFor = 0.0
     private(set) var running = false
+    private var unheardFor = 0.0, devices: NSObjectProtocol?
+    /// Seconds of clear sound since the last word was recognised. Much of it means that the recogniser has gone deaf, or that the sound is no speech.
+    var unheard: Double { lock.withLock { unheardFor } }
+    #if DEBUG
+    nonisolated(unsafe) static var pretendDeaf = false
+    #endif
     private static let pause = ProcessInfo.processInfo.environment["VOICEDIVE_PAUSE"].flatMap(Double.init) ?? 0.18
     var muted = false
     private(set) var echoCancelling = false
@@ -51,7 +57,9 @@ final class Ear: @unchecked Sendable {
         await hint(a)
         try await a.prepareToAnalyze(in: f)
         transcriber = t; analyzer = a; rate = f.sampleRate
-        let (s, k) = AsyncStream<AnalyzerInput>.makeStream(); feed = k
+        let (s, k) = AsyncStream<AnalyzerInput>.makeStream()
+        lock.withLock { finals = ""; volatile = ""; volatileEnd = 0; samples = 0; cutoff = 0; unheardFor = 0 }   // the recogniser counts time from its first sound
+        feed = k
         results = Task { [weak self] in
             do { for try await r in t.results { self?.take(String(r.text.characters), final: r.isFinal, end: r.range.end.seconds) } }
             catch { Log.note("recogniser stopped: \(error.localizedDescription)") }
@@ -61,7 +69,11 @@ final class Ear: @unchecked Sendable {
     }
 
     private func take(_ s: String, final: Bool, end: Double) {
+        #if DEBUG
+        if Self.pretendDeaf { return }
+        #endif
         lock.withLock {
+            if s.contains(where: { $0.isLetter || $0.isNumber }) { unheardFor = 0 }
             guard end > cutoff + 0.02 else { return }   // belongs to an utterance already handled
             let before = finals + volatile
             // At a forced end the recogniser sometimes answers "..." for words it had already reported: then those words stand.
@@ -90,6 +102,20 @@ final class Ear: @unchecked Sendable {
         guard await AVCaptureDevice.requestAccess(for: .audio) else { throw Failure.mic }
         let f = try await prepare(status: status)
         try Task.checkCancellation()   // closed meanwhile: do not switch the microphone on at all
+        try open(f); running = true
+        // Plugging in headphones or changing the microphone stops the engine without a word.
+        devices = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in self?.reopen(f, tries: 4) }
+        Log.note("mic on, echo cancelling \(echoCancelling)")
+    }
+    private func reopen(_ f: AVAudioFormat, tries: Int) {
+        guard running, !engine.isRunning else { return }
+        engine.inputNode.removeTap(onBus: 0)
+        do { try open(f); Log.note("audio device changed, mic on again") } catch {
+            Log.note("audio device changed, mic not available: \((error as NSError).code)")
+            if tries > 1 { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.reopen(f, tries: tries - 1) } }
+        }
+    }
+    private func open(_ f: AVAudioFormat) throws {
         let input = engine.inputNode
         do {
             try input.setVoiceProcessingEnabled(true); echoCancelling = true
@@ -102,8 +128,8 @@ final class Ear: @unchecked Sendable {
             m.frameLength = b.frameLength; memcpy(m.floatChannelData![0], src[0], Int(b.frameLength) * 4)
             self.push(m, conv, f)
         }
-        engine.prepare(); try engine.start(); running = true
-        Log.note("mic on, echo cancelling \(echoCancelling)")
+        engine.prepare()
+        do { try engine.start() } catch { input.removeTap(onBus: 0); throw error }
     }
 
     func push(_ m: AVAudioPCMBuffer, _ conv: AVAudioConverter, _ f: AVAudioFormat) {
@@ -120,6 +146,7 @@ final class Ear: @unchecked Sendable {
             peak = max(peak, rms)
             let now01 = min(1, max(0, (20 * log10(max(rms, 1e-6)) + 52) / 34))   // quiet room to clear speech
             _loud += (now01 - _loud) * (now01 > _loud ? 0.6 : 0.18)
+            if rms > max(0.01, floor * 6) { unheardFor = (now - voiceAt > 3 ? 0 : unheardFor) + Double(n) / m.format.sampleRate }   // a click now and then does not add up
             if rms > max(0.0025, floor * 3) { voiceAt = now }
             samples += Double(out.frameLength)
             // Words can arrive from speech too quiet for the level check; then their arrival marks the voice.
@@ -133,12 +160,52 @@ final class Ear: @unchecked Sendable {
 
     func stop() {
         guard running || analyzer != nil else { return }
-        if running { if engine.isRunning { engine.inputNode.removeTap(onBus: 0); engine.stop() }; running = false }
+        if let d = devices { NotificationCenter.default.removeObserver(d); devices = nil }
+        let was = running
+        if running { engine.inputNode.removeTap(onBus: 0); engine.stop(); running = false }   // the tap goes even if the engine stopped by itself: a second one on top of it would end the app
+        drop()
+        lock.withLock { finals = ""; volatile = ""; volatileEnd = 0; samples = 0; cutoff = 0; unheardFor = 0 }
+        if was { Log.note("mic off") }
+    }
+    private func drop() {
         feed?.finish(); feed = nil; results?.cancel(); results = nil
         let a = analyzer; analyzer = nil; transcriber = nil
         Task { await a?.cancelAndFinishNow() }
-        lock.withLock { finals = ""; volatile = ""; volatileEnd = 0; samples = 0; cutoff = 0 }
-        Log.note("mic off")
+    }
+
+    /// A new recogniser for a microphone that stays on.
+    func renew() async {
+        guard analyzer != nil else { return }
+        drop()
+        do { _ = try await prepare { _ in } } catch { Log.note("recogniser not renewed: \(error.localizedDescription)") }
+    }
+    /// Whether this process can still turn speech into words: a sentence spoken into memory goes to a recogniser of its own.
+    static func works() async -> Bool {
+        let said = await Mouth.recording(L("往下滑一点，打开备忘录", "Scroll down and open Notes"))
+        guard said.samples.count > 1000 else { Log.note("self-test: no voice to test with"); return true }
+        return await within(10, else: false) { await hears(said.samples, said.rate) }
+    }
+    private static func hears(_ s: [Float], _ rate: Double) async -> Bool {
+        let ear = Ear(); defer { ear.stop() }
+        guard let f = try? await ear.prepare(status: { _ in }), await ear.play(s, rate, into: f) else { return false }
+        for i in 0..<120 {
+            if !ear.heard.text.isEmpty { return true }
+            if i % 20 == 0 { try? await ear.analyzer?.finalize(through: nil) }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        return false
+    }
+    /// Gives sound to the recogniser as if it came from the microphone; `live` keeps to real time.
+    func play(_ s: [Float], _ rate: Double, into f: AVAudioFormat, live: Bool = false) async -> Bool {
+        guard rate > 0, let mono = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 1, interleaved: false), let conv = AVAudioConverter(from: mono, to: f) else { return false }
+        let step = Int(rate * 0.02), all = s + [Float](repeating: 0, count: Int(rate * 0.8)), t0 = CACurrentMediaTime()
+        for (n, at) in stride(from: 0, to: all.count - step, by: step).enumerated() {
+            guard let b = AVAudioPCMBuffer(pcmFormat: mono, frameCapacity: AVAudioFrameCount(step)) else { return false }
+            b.frameLength = AVAudioFrameCount(step); for i in 0..<step { b.floatChannelData![0][i] = all[at + i] }
+            push(b, conv, f)
+            if live { try? await Task.sleep(for: .seconds(max(0, t0 + Double(n + 1) * 0.02 - CACurrentMediaTime()))) }
+        }
+        return true
     }
 
     /// Plays a recording through the recogniser in real time and reports when each text arrived. Used by `--probe-asr`.

@@ -3,7 +3,7 @@ import SwiftUI
 import DiveCore
 
 /// Said wherever a permission or the key is asked for. Keep in step with the privacy section of the README.
-var notice: String { L("你说的话、屏幕上的文字和记忆文档，有时还有截图，会发给 OpenRouter 上的模型。录音不上传。", "What you say, the text on your screen and your memory document, and sometimes a screenshot, go to models on OpenRouter. Recordings are never uploaded.") }
+var notice: String { let n = Provider.current.name; return L("你说的话、屏幕上的文字和记忆文档，有时还有截图，会发给 \(n) 上的模型。录音不上传。", "What you say, the text on your screen and your memory document, and sometimes a screenshot, go to models on \(n). Recordings are never uploaded.") }
 
 /// What has to be in place before the first session, and how far the user has got.
 @MainActor final class Setup: ObservableObject {
@@ -30,6 +30,7 @@ struct Welcome: View {
     let agents: [(name: String, icon: NSImage)], example: () -> String, done: () -> Void, language: (Lang) -> Void
     @State private var pasting = false
     @State private var key = ""
+    @State private var flash = Provider.deepseekModel == DeepSeek.flash
     init(setup: Setup, link: Link, agents: [(name: String, icon: NSImage)], example: @escaping () -> String, language: @escaping (Lang) -> Void = { _ in }, done: @escaping () -> Void) { self.setup = setup; self.link = link; self.agents = agents; self.example = example; self.language = language; self.done = done }
 
     var body: some View {
@@ -103,21 +104,26 @@ struct Welcome: View {
 
     private var model: some View {
         VStack(spacing: 0) {
-            title(L("接上大脑", "Give it a brain"), L("听和看都在本机完成，想下一步怎么做要请教模型。\n用你自己的 OpenRouter 账号，按用量付费。", "Hearing and seeing happen on this Mac. Deciding what to do takes a model.\nUse your own OpenRouter account and pay for what you use."))
+            title(L("接上大脑", "Give it a brain"), L("听和看都在本机完成，想下一步怎么做要请教模型。\n用你自己的 \(link.provider.name) 账号，按用量付费。", "Hearing and seeing happen on this Mac. Deciding what to do takes a model.\nUse your own \(link.provider.name) account and pay for what you use."))
+            Spacer().frame(height: 16)
+            Segments(items: Provider.allCases.map { ($0.name, $0 == link.provider) }) { pasting = false; key = ""; link.use(Provider.allCases[$0]) }
             Spacer()
-            Wave(motion: link.step == .waiting || link.step == .checking ? .run : .calm, white: true).frame(width: 84, height: 84).shadow(color: .black.opacity(0.18), radius: 12, y: 6)
+            Wave(motion: link.step == .waiting || link.step == .checking ? .run : .calm, white: true).frame(width: 60, height: 60).shadow(color: .black.opacity(0.18), radius: 12, y: 6)
             Spacer()
             VStack(spacing: 14) {
                 switch link.step {
-                case .done: Label(L("已连接 OpenRouter", "OpenRouter connected"), systemImage: "checkmark.circle.fill").font(.system(size: 18, weight: .semibold)).frame(height: 42); Button(L("换一个账号", "Use another account")) { link.start() }.buttonStyle(.plain).font(.system(size: 13)).foregroundStyle(.white.opacity(0.7))
+                case .done:
+                    Label(L("已连接 \(link.provider.name)", "\(link.provider.name) connected"), systemImage: "checkmark.circle.fill").font(.system(size: 18, weight: .semibold)).frame(height: 30)
+                    if link.provider == .deepseek { versions }
+                    Button(link.provider == .deepseek ? L("换一个密钥", "Use another key") : L("换一个账号", "Use another account")) { if link.provider == .deepseek { link.replace() } else { link.start() } }.buttonStyle(.plain).font(.system(size: 13)).foregroundStyle(.white.opacity(0.7))
                 case .checking: Text(L("正在核对…", "Checking…")).font(.system(size: 15, weight: .medium)).frame(height: 42)
                 case .waiting: Text(L("请在浏览器里登录并授权，完成后会自动回来", "Sign in and approve in the browser. You’ll come back here by itself")).font(.system(size: 15, weight: .medium)).frame(height: 42); Button(L("取消", "Cancel")) { link.cancel() }.buttonStyle(Pill(quiet: true))
                 default:
                     if case .failed(let why) = link.step { Text(why).font(.system(size: 13, weight: .medium)).padding(.horizontal, 14).padding(.vertical, 8).background(.black.opacity(0.25), in: .capsule) }
-                    Button { link.start() } label: { Label(L("在浏览器里连接", "Connect in the Browser"), systemImage: "link") }.buttonStyle(Pill())
-                    if pasting {
+                    if link.provider == .openrouter { Button { link.start() } label: { Label(L("在浏览器里连接", "Connect in the Browser"), systemImage: "link") }.buttonStyle(Pill()) } else { versions }
+                    if pasting || link.provider == .deepseek {
                         HStack(spacing: 8) {
-                            SecureField(L("粘贴密钥，sk-or-…", "Paste a key, sk-or-…"), text: $key).textFieldStyle(.plain).font(.system(size: 14)).padding(.horizontal, 14).frame(height: 36).background(.black.opacity(0.22), in: .capsule).onSubmit(keep)
+                            SecureField(link.provider.keyHint, text: $key).textFieldStyle(.plain).font(.system(size: 14)).padding(.horizontal, 14).frame(height: 36).background(.black.opacity(0.22), in: .capsule).onSubmit(keep)
                             Button(L("保存", "Save"), action: keep).buttonStyle(Pill(quiet: true)).disabled(key.isEmpty)
                         }.frame(width: 380)
                     } else { Button(L("我已经有密钥", "I already have a key")) { withAnimation(.smooth(duration: 0.25)) { pasting = true } }.buttonStyle(.plain).font(.system(size: 13)).foregroundStyle(.white.opacity(0.75)) }
@@ -126,6 +132,13 @@ struct Welcome: View {
             Spacer()
             privacy(notice + L("密钥只存进这台 Mac 的钥匙串。", " Your key stays in this Mac’s keychain."))
             next(ready: link.step == .done) { go(.ready) }
+        }
+    }
+    /// Flash or Pro, with what the choice means.
+    private var versions: some View {
+        HStack(spacing: 12) {
+            Segments(items: [("Flash", flash), ("Pro", !flash)]) { flash = $0 == 0; Provider.deepseekModel = flash ? DeepSeek.flash : DeepSeek.pro }
+            Text(flash ? L("便宜、反应快，能看图", "Cheap, quick, sees pictures") : L("写作和规划更强，约贵三四倍", "Better at writing and planning, three to four times the price")).font(.system(size: 13)).foregroundStyle(.white.opacity(0.75))
         }
     }
     private func privacy(_ s: String) -> some View {
@@ -160,12 +173,25 @@ struct Welcome: View {
     }
 }
 
+/// A few choices side by side, one of them chosen.
+private struct Segments: View {
+    let items: [(name: String, on: Bool)], pick: (Int) -> Void
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(Array(items.enumerated()), id: \.offset) { i, x in
+                Button { pick(i) } label: { Text(x.name).font(.system(size: 13, weight: x.on ? .semibold : .medium)).padding(.horizontal, 16).frame(height: 28).background(.white.opacity(x.on ? 0.28 : 0), in: .capsule).contentShape(.capsule) }
+                    .buttonStyle(.plain).accessibilityAddTraits(x.on ? .isSelected : [])
+            }
+        }.padding(3).background(.black.opacity(0.2), in: .capsule)
+    }
+}
+
 /// While this window is open the app has an icon in the Dock, so it can be found again after a trip to System Settings.
 final class WelcomeWindow: NSWindow, NSWindowDelegate {
     var closed: () -> Void = {}
     init(_ v: some View) {
         super.init(contentRect: NSRect(x: 0, y: 0, width: 640, height: 560), styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
-        titlebarAppearsTransparent = true; titleVisibility = .hidden; title = "VoiceDive"; isMovableByWindowBackground = true; isReleasedWhenClosed = false; appearance = NSAppearance(named: .darkAqua)
+        titlebarAppearsTransparent = true; titleVisibility = .hidden; title = "VoiceDive Plus"; isMovableByWindowBackground = true; isReleasedWhenClosed = false; appearance = NSAppearance(named: .darkAqua)
         standardWindowButton(.miniaturizeButton)?.isHidden = true; standardWindowButton(.zoomButton)?.isHidden = true
         let h = NSHostingView(rootView: v); h.sizingOptions = []; h.safeAreaRegions = []; contentView = h; delegate = self; center()
     }
