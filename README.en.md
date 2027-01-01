@@ -187,7 +187,7 @@ No agent can do these for you:
 
 **Hold <kbd>Q</kbd>, tap <kbd>Space</kbd>, and speak.** Say *"Goodbye"* or press Q + Space again to finish.
 
-> You need a Mac with **Apple silicon and macOS 26 or later**. To update, send your agent the sentence from step 1 again.
+> You need a Mac with **Apple silicon and macOS 26 or later**. To update, send your agent the sentence from step 1 again. After an update macOS may ask whether the app can read its key in the keychain: enter the password of this Mac and click **Always Allow**.
 
 <details>
 <summary><strong>No agent at hand? Download it yourself</strong></summary>

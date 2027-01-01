@@ -28,7 +28,7 @@ If you cannot run commands on the user's Mac at all, for example as a chat windo
 
 ## 3. Hand over to the user
 
-After an update, or `UP TO DATE`, everything is still set up: say so and stop here.
+After an update, or `UP TO DATE`, everything is still set up: say so and stop here. After an update macOS may ask whether VoiceDive Plus can read its key in the keychain. Tell the user about it; they enter the password of their Mac themselves and click Always Allow.
 
 After a first installation the setup window is open, and three things are left that only the user can do. Finish by telling them these, in their language:
 

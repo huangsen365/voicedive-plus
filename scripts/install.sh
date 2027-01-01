@@ -50,7 +50,7 @@ if xattr -p com.apple.quarantine "$APP" >/dev/null 2>&1; then
   echo "macOS marked it as a download, and Apple has not notarised it yet. If it refuses to open: System Settings > Privacy & Security > Open Anyway."
 fi
 [ -z "${VOICEDIVE_NO_OPEN:-}" ] || exit 0
-if [ $had = yes ]; then open -g "$APP" --args --quiet; echo "The new version is running. Settings and memory are as before."; exit 0; fi
+if [ $had = yes ]; then open -g "$APP" --args --quiet; echo "The new version is running. Settings and memory are as before. If macOS asks about the keychain, the person at this Mac enters their password and clicks Always Allow."; exit 0; fi
 open "$APP"
 cat <<'N'
 Its setup window is open. The rest has to be done by the person at this Mac, not by an agent:
