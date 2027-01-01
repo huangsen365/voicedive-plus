@@ -1,28 +1,34 @@
 <div align="center">
 
-<a href="https://github.com/KinGao294/voicedive">
+<a href="../../releases/latest">
   <img src="docs/poster.en.png" alt="VoiceDive: say it, your Mac does it" width="100%" />
 </a>
 
-<h1>VoiceDive</h1>
+<h1>VoiceDive Plus</h1>
 <p><strong>The Open Take on SkyDive · Control Your Mac Hands-Free by Voice</strong></p>
 
 <p>
   Let go of the mouse. Press <kbd>Q</kbd> + <kbd>Space</kbd> once (hold Q, tap Space), then just talk.<br />
-  <strong>No ChatGPT subscription required</strong> — connect OpenRouter and run for ~$0.20 an hour non-stop. <strong>It talks back, remembers your words, and even handles WeChat without crashing.</strong>
+  <strong>No ChatGPT subscription required</strong> — connect DeepSeek or OpenRouter and run for ~$0.20 an hour non-stop. <strong>It talks back, remembers your words, and even handles WeChat without crashing.</strong>
+</p>
+
+**The easy way: send this to your AI agent**
+
+```text
+Install VoiceDive Plus for me and follow INSTALL.md in the project to the end: https://github.com/huangsen365/voicedive-plus (a private repository, read it with gh signed in to my GitHub account)
+```
+
+<p>
+  or <a href="../../releases/latest/download/VoiceDive-Plus.zip"><strong>⬇️ download VoiceDive-Plus.zip</strong></a> (about 2 MB; sign in to GitHub in the browser first)
 </p>
 
 <p>
-  <a href="https://github.com/KinGao294/voicedive/releases/latest/download/VoiceDive.zip"><img src="https://img.shields.io/badge/⬇️%20Download-VoiceDive.zip%20(~2%20MB)-0071E3?style=for-the-badge" alt="Download VoiceDive.zip" /></a>
-</p>
-
-<p>
-  <a href="https://github.com/KinGao294/voicedive/releases/latest"><img src="https://img.shields.io/github/v/release/KinGao294/voicedive?style=flat-square&color=10B981" alt="Latest Release" /></a>
+  <a href="../../releases/latest"><img src="https://img.shields.io/badge/Release-latest-10B981?style=flat-square" alt="Latest Release" /></a>
   <a href="#up-and-running-in-3-minutes"><img src="https://img.shields.io/badge/macOS-26%2B%20Apple%20Silicon-0071E3?style=flat-square&logo=apple&logoColor=white" alt="macOS 26+ Apple Silicon" /></a>
   <a href="Package.swift"><img src="https://img.shields.io/badge/Swift-6.2%20%C2%B7%20Zero%20Deps-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6.2 Zero Dependencies" /></a>
+  <a href="https://platform.deepseek.com"><img src="https://img.shields.io/badge/Powered%20by-DeepSeek-4D6BFE?style=flat-square" alt="Powered by DeepSeek" /></a>
   <a href="https://openrouter.ai"><img src="https://img.shields.io/badge/Powered%20by-OpenRouter-6366F1?style=flat-square" alt="Powered by OpenRouter" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0-0EA5E9?style=flat-square" alt="PolyForm Noncommercial 1.0" /></a>
-  <a href="https://github.com/KinGao294/voicedive/stargazers"><img src="https://img.shields.io/github/stars/KinGao294/voicedive?style=flat-square&color=F59E0B&logo=github" alt="GitHub Stars" /></a>
 </p>
 
 <p>
@@ -30,7 +36,7 @@
 </p>
 
 <p>
-  <strong><a href="https://github.com/KinGao294/voicedive/releases/latest/download/VoiceDive.zip">Download</a></strong> ·
+  <strong><a href="../../releases/latest/download/VoiceDive-Plus.zip">Download</a></strong> ·
   <a href="#why-voicedive">vs. Official SkyDive</a> ·
   <a href="#four-core-features">Core Features</a> ·
   <a href="#real-cost-about-20-cents-an-hour">Cost Breakdown</a> ·
@@ -41,6 +47,17 @@
 </p>
 
 </div>
+
+> [!IMPORTANT]
+> **This is a modified version, not published by the original author.** VoiceDive Plus is based on [VoiceDive by Kin Gao](https://github.com/KinGao294/voicedive) and keeps its licence, [PolyForm Noncommercial 1.0.0](LICENSE): **noncommercial use only**. Please do not take problems with this version to the original author.
+>
+> What is different:
+> - **DeepSeek's own API** works directly (Flash or Pro); OpenRouter still works too;
+> - it no longer goes deaf after a while: its own clicks cannot press the mute button of its window any more;
+> - it recovers by itself when text or speech recognition breaks;
+> - a cross to quit appears with the mouse over the small window, and a right click opens the full menu.
+>
+> The descriptions, measurements and comparisons below come from the original; costs are for OpenRouter.
 
 ---
 
@@ -139,7 +156,7 @@ VoiceDive splits every utterance across three lanes — **Local Zero-Cost**, **F
 - **Measured non-stop session**: With the built-in session clock running, 17 minutes of continuous talking (~100 commands, nearly 600 model calls, 1.48M tokens) cost **$0.057** — roughly **$0.20 per hour** of non-stop heavy use.
 - **Six full days of heavy development & testing**: **$0.48 USD total**.
 - **Frequent actions cost $0**: *"Scroll down"*, *"Back to top"*, *"Open WeChat"*, *"Switch to dark mode"*, *"Open the red packet"*, *"Tell Codex …"*, teaching words, and changing catchphrases all run 100% locally.
-- **Live clock & daily statistics**: The HUD displays live **session duration, tokens, and spend**, while **`Statistics`** in the menu bar tracks **Today**, **Last 7 Days**, and **All Time** (numbers only, stored locally on your Mac).
+- **Live clock & daily statistics**: The HUD displays live **session duration, tokens, and spend**, while **`Statistics`** in the menu bar (or a right click on the small window) tracks **Today**, **Last 7 Days**, and **All Time** (numbers only, stored locally on your Mac).
 
 ---
 
@@ -150,17 +167,23 @@ VoiceDive splits every utterance across three lanes — **Local Zero-Cost**, **F
 Open any AI agent you already have: **Grok Bot, Codex, Antigravity, Claude Code, Orca** or another one that can run commands on your Mac. Send it this:
 
 ```text
-Install VoiceDive for me and follow INSTALL.md in the project to the end: https://github.com/KinGao294/voicedive
+Install VoiceDive Plus for me and follow INSTALL.md in the project to the end: https://github.com/huangsen365/voicedive-plus (a private repository, read it with gh signed in to my GitHub account)
 ```
 
-It will ask whether it may use the network and run a command. Say yes; Codex asks two or three times. It downloads the app, checks the developer signature, puts it into Applications and opens it.
+It will ask whether it may use the network and run a command. Say yes; Codex asks two or three times. It downloads the app, checks the signature, puts it into Applications and opens it.
+
+> The repository is private: your GitHub account has to be invited first, and `gh` on that Mac has to be signed in (the agent will tell you how).
 
 ### Step 2: Click through the setup window
 
 No agent can do these for you:
 
 1. **Allow three permissions**: `Microphone`, `Screen & System Audio Recording` and `Accessibility`. After turning on screen recording, click **Reopen** in the window.
-2. **Connect OpenRouter**: click **Connect in the Browser**, sign in and approve. If you have a key, click **I already have a key** and paste it. It is stored only in this Mac's keychain. Your account needs a small balance.
+2. **Connect a model**, one of the two:
+   - **DeepSeek**: paste a key from the [DeepSeek platform](https://platform.deepseek.com) and choose Flash or Pro;
+   - **OpenRouter**: click **Connect in the Browser**, sign in and approve. If you have a key, click **I already have a key** and paste it.
+
+   The key is stored only in this Mac's keychain. Your account needs a small balance.
 
 ### Step 3: Talk
 
@@ -171,31 +194,31 @@ No agent can do these for you:
 <details>
 <summary><strong>No agent at hand? Download it yourself</strong></summary>
 
-1. **[Download VoiceDive.zip](https://github.com/KinGao294/voicedive/releases/latest/download/VoiceDive.zip)**, a little over 2 MB.
-2. Unpack it, drag `VoiceDive.app` into Applications and open it.
-3. macOS stops it the first time. Go to **System Settings › Privacy & Security**, scroll down and click **Open Anyway**. It won't stop this version again. The app carries the author's Developer ID signature; Apple has not notarised it yet.
+1. **[Download VoiceDive-Plus.zip](../../releases/latest/download/VoiceDive-Plus.zip)**, a little over 2 MB. The browser has to be signed in to an invited GitHub account, otherwise you get a 404.
+2. Unpack it, drag `VoiceDive Plus.app` into Applications and open it.
+3. macOS stops it the first time. Go to **System Settings › Privacy & Security**, scroll down and click **Open Anyway**. It won't stop this version again. This version carries a self-made signature and is not notarised by Apple.
 
 </details>
 
 <details>
 <summary><strong>Two more ways: one-line command or build from source</strong></summary>
 
-**One-line terminal install / update:**
+**One-line terminal install / update** (after `gh auth login`):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/KinGao294/voicedive/main/scripts/install.sh | sh
+gh api -H "Accept: application/vnd.github.raw" repos/huangsen365/voicedive-plus/contents/scripts/install.sh | sh
 ```
 
-**Build from source** (install **Xcode 26** from the App Store and open it once first):
+**Build from source** (no Xcode needed, Apple's Command Line Tools are enough: `xcode-select --install`):
 
 ```sh
-git clone https://github.com/KinGao294/voicedive.git
-cd voicedive
-scripts/bundle.sh
-open build/VoiceDive.app
+gh repo clone huangsen365/voicedive-plus
+cd voicedive-plus
+scripts/bundle-plus.sh
+open "build/VoiceDive Plus.app"
 ```
 
-> Want a local `.dmg`? Run `scripts/package.sh --local`. See [docs/development.md](docs/development.md) for signing and notarization details.
+> The first build makes a signing certificate in `~/Developer/voicedive-signing`. Keep that folder, macOS ties the permissions to it. `scripts/bundle.sh` and `scripts/package.sh` build the original and need Xcode.
 
 </details>
 
@@ -256,11 +279,13 @@ Everything here is sent along whenever a model is asked, so do not write passwor
 
 ### 3. Swap Fast / Slow Models
 
+To switch between DeepSeek Flash, DeepSeek Pro and OpenRouter, right-click the small window → **`Model`**.
+
 Override default OpenRouter models anytime via `defaults`:
 
 ```sh
-defaults write dev.voicedive.app fastModels -array "model-one" "model-two"
-defaults write dev.voicedive.app slowModel "model-name"
+defaults write local.voicedive.plus fastModels -array "model-one" "model-two"
+defaults write local.voicedive.plus slowModel "model-name"
 ```
 
 ---
@@ -293,8 +318,8 @@ See **[docs/development.md](docs/development.md)** (Chinese) for rehearsals (`sc
 
 | Scope | What's Included |
 | :--- | :--- |
-| **Stays on your Mac** | Audio recordings, on-device speech recognition, OCR & screen stream, spoken TTS replies, timings-only log (`~/Library/Logs/VoiceDive.log`), numeric daily usage stats (`~/Library/Application Support/VoiceDive/usage.json`), OpenRouter API key (macOS Keychain) |
-| **Sent to OpenRouter (non-local commands only)** | Your spoken text and recent turns, buttons/text in the active window (**including chats**, plus a screenshot when visual lookup is needed), titles of other windows, and your memory document |
+| **Stays on your Mac** | Audio recordings, on-device speech recognition, OCR & screen stream, spoken TTS replies, timings-only log (`~/Library/Logs/VoiceDive Plus.log`), numeric daily usage stats (`~/Library/Application Support/VoiceDive Plus/usage.json`), DeepSeek / OpenRouter API key (macOS Keychain) |
+| **Sent to DeepSeek or OpenRouter, whichever you chose (non-local commands only)** | Your spoken text and recent turns, buttons/text in the active window (**including chats**, plus a screenshot when visual lookup is needed), titles of other windows, and your memory document |
 
 **Hardcoded local safety rules (`Gate.swift` — models cannot override them):**
 - **Password managers & secure fields off-limits**: 1Password, Bitwarden, Apple Passwords, Keychain Access, KeePassXC, LastPass, Dashlane, Enpass, and system auth dialogs are never read, sent, or operated; password fields never receive keystrokes; secrets are refused by the memory doc.
@@ -314,7 +339,7 @@ See **[docs/development.md](docs/development.md)** (Chinese) for rehearsals (`sc
 1. Check the **Accessibility** permission first — VoiceDive needs it to watch for the shortcut;
 2. If you just finished typing, wait half a second before pressing `Q + Space`, or it assumes you are still typing;
 3. It won't fire while the cursor is inside a password field (macOS hides those keys from all apps);
-4. The play button in the small VoiceDive window (or **Start Talking** in the menu bar) always works.
+4. The play button in the small VoiceDive window (or **Start Talking** in the menu bar) always works. When the menu bar is full, macOS hides the icon; a right click on the small window opens the same menu.
 
 </details>
 
@@ -371,6 +396,8 @@ Sixty percent is here today. Help us finish the remaining forty:
 - [ ] **Better background-voice rejection & lower session power draw**
 - [ ] **Expanded English voice command testing**
 
+*(The original author's words. Please open issues and PRs in the repository they belong to.)*
+
 Open an issue if something annoys you, send a PR if you write Swift, or simply report which sentence it misunderstood or which app it misclicked — real-world failure reports are gold. *(Please strip real screen content and private chats before posting.)*
 
 > Saying a sentence and watching your Mac get it done is a genuine joy.
@@ -391,5 +418,5 @@ Licensed under **[PolyForm Noncommercial 1.0.0](LICENSE)**:
 ---
 
 <div align="center">
-  <strong>Enjoying VoiceDive? Drop a ⭐ Star so more Mac users can go hands-free!</strong>
+  <strong>Enjoying it? Give the original <a href="https://github.com/KinGao294/voicedive">VoiceDive</a> a ⭐ Star!</strong>
 </div>

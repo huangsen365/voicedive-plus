@@ -21,8 +21,8 @@
 换模型：
 
 ```sh
-defaults write dev.voicedive.app fastModels -array "模型一" "模型二"
-defaults write dev.voicedive.app slowModel "模型"
+defaults write local.voicedive.plus fastModels -array "模型一" "模型二"
+defaults write local.voicedive.plus slowModel "模型"
 ```
 
 代码分两部分，没有第三方依赖：

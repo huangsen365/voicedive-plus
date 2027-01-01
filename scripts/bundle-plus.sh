@@ -1,19 +1,23 @@
 #!/bin/sh
-# Builds "VoiceDive Plus.app" for this Mac only, next to the official app and without Xcode.
-# The icon is taken from the official app, because making it needs Xcode. The signature comes from a self-made certificate in a keychain of its own,
+# Builds "VoiceDive Plus.app" into build/, without Xcode; Apple's Command Line Tools are enough. With --zip also build/VoiceDive-Plus.zip, the file of a release.
+# The icon in packaging/compiled is packaging/AppIcon.icon as it comes out of Xcode, which is needed to make it. The signature comes from a self-made certificate in a keychain of its own,
 # so macOS keeps the permissions from one build to the next.
 set -eu
 cd "$(dirname "$0")/.."
-export SDKROOT="${SDKROOT:-/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk}"   # SDK 27 needs a SwiftUI plug-in that only comes with Xcode
-OFFICIAL=/Applications/VoiceDive.app; NAME="VoiceDive Plus"; ID=local.voicedive.plus; SIGN=$HOME/Developer/voicedive-signing
+if [ -z "${SDKROOT:-}" ] && ! xcode-select -p 2>/dev/null | grep -q '\.app/'; then   # SDK 27 needs a SwiftUI plug-in that only comes with Xcode
+  SDKROOT=$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.*.sdk 2>/dev/null | sort -V | tail -1)
+  [ -n "$SDKROOT" ] || { echo "No macOS 26 SDK found. Install the Command Line Tools: xcode-select --install"; exit 1; }
+  export SDKROOT
+fi
+NAME="VoiceDive Plus"; ID=local.voicedive.plus; SIGN=$HOME/Developer/voicedive-signing
 [ -n "${SKIP_BUILD:-}" ] || swift build -c release --product VoiceDive
 APP="build/$NAME.app"
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/release/VoiceDive "$APP/Contents/MacOS/VoiceDive"; strip -S -x "$APP/Contents/MacOS/VoiceDive" 2>/dev/null
-cp LICENSE "$OFFICIAL/Contents/Resources/Assets.car" "$OFFICIAL/Contents/Resources/AppIcon.icns" "$APP/Contents/Resources/"
-cp "$OFFICIAL/Contents/Info.plist" "$APP/Contents/Info.plist"
+cp LICENSE packaging/compiled/Assets.car packaging/compiled/AppIcon.icns "$APP/Contents/Resources/"
+sed -n '/^<?xml/,/^<\/dict><\/plist>/p' scripts/bundle.sh > "$APP/Contents/Info.plist"   # the one of the original, changed below
 set_() { /usr/libexec/PlistBuddy -c "Set :$1 $2" "$APP/Contents/Info.plist"; }
-set_ CFBundleIdentifier $ID; set_ CFBundleName "$NAME"; set_ CFBundleShortVersionString "0.1.2"; set_ CFBundleVersion "$(date +%Y%m%d%H%M)"
+set_ CFBundleIdentifier $ID; set_ CFBundleName "$NAME"; set_ CFBundleVersion "$(date +%Y%m%d%H%M)"
 set_ NSMicrophoneUsageDescription "To hear you while a session is on. Speech is recognised on this Mac and recordings never leave it; the recognised text goes to the models of DeepSeek or OpenRouter."
 for l in en zh-Hans; do mkdir -p "$APP/Contents/Resources/$l.lproj"; echo "\"CFBundleDisplayName\" = \"$NAME\";" > "$APP/Contents/Resources/$l.lproj/InfoPlist.strings"; done
 cat >> "$APP/Contents/Resources/zh-Hans.lproj/InfoPlist.strings" <<'P'
@@ -39,3 +43,4 @@ HASH=$(security find-certificate -c "VoiceDive Plus Local" -Z "$KC" | awk '/SHA-
 codesign --force --options runtime --entitlements packaging/VoiceDive.entitlements --keychain "$KC" --sign "$HASH" "$APP"
 codesign --verify --strict "$APP"; codesign -d -r- "$APP" 2>&1 | grep designated
 echo "built $APP"
+if [ "${1:-}" = --zip ]; then rm -f build/VoiceDive-Plus.zip; ditto -c -k --norsrc --keepParent "$APP" build/VoiceDive-Plus.zip; echo "built build/VoiceDive-Plus.zip"; fi

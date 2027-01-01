@@ -1,28 +1,34 @@
 <div align="center">
 
-<a href="https://github.com/KinGao294/voicedive">
+<a href="../../releases/latest">
   <img src="docs/poster.png" alt="VoiceDive：说句话，Mac 就动起来" width="100%" />
 </a>
 
-<h1>VoiceDive</h1>
+<h1>VoiceDive Plus</h1>
 <p><strong>开源版 SkyDive · 动口不动手操控你的 Mac</strong></p>
 
 <p>
   放下鼠标，按一次 <kbd>Q</kbd> + <kbd>Space</kbd>（按住 Q 点一下空格），之后全程只动嘴。<br />
-  <strong>无需 ChatGPT 会员</strong>，接上 OpenRouter 就能用，一刻不停连用一小时约一块五；<strong>会开口回话，教过的词记得住，微信也能稳稳操控。</strong>
+  <strong>无需 ChatGPT 会员</strong>，接上 DeepSeek 或 OpenRouter 就能用，一刻不停连用一小时约一块五；<strong>会开口回话，教过的词记得住，微信也能稳稳操控。</strong>
+</p>
+
+**最省事的装法：把这句话发给你的 AI Agent**
+
+```text
+帮我自动化安装 VoiceDive Plus，照着项目里的 INSTALL.md 一步步做完：https://github.com/huangsen365/voicedive-plus （私人仓库，用 gh 登录我的 GitHub 账号来读取）
+```
+
+<p>
+  或者 <a href="../../releases/latest/download/VoiceDive-Plus.zip"><strong>⬇️ 直接下载 VoiceDive-Plus.zip</strong></a>（约 2 MB，要先在浏览器里登录 GitHub）
 </p>
 
 <p>
-  <a href="https://github.com/KinGao294/voicedive/releases/latest/download/VoiceDive.zip"><img src="https://img.shields.io/badge/⬇️%20下载安装包-VoiceDive.zip%20(~2%20MB)-0071E3?style=for-the-badge" alt="下载 VoiceDive.zip" /></a>
-</p>
-
-<p>
-  <a href="https://github.com/KinGao294/voicedive/releases/latest"><img src="https://img.shields.io/github/v/release/KinGao294/voicedive?style=flat-square&color=10B981" alt="Latest Release" /></a>
+  <a href="../../releases/latest"><img src="https://img.shields.io/badge/Release-最新版-10B981?style=flat-square" alt="Latest Release" /></a>
   <a href="#3-分钟安装与启动"><img src="https://img.shields.io/badge/macOS-26%2B%20Apple%20Silicon-0071E3?style=flat-square&logo=apple&logoColor=white" alt="macOS 26+ Apple Silicon" /></a>
   <a href="Package.swift"><img src="https://img.shields.io/badge/Swift-6.2%20%C2%B7%20Zero%20Deps-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6.2 Zero Dependencies" /></a>
+  <a href="https://platform.deepseek.com"><img src="https://img.shields.io/badge/Powered%20by-DeepSeek-4D6BFE?style=flat-square" alt="Powered by DeepSeek" /></a>
   <a href="https://openrouter.ai"><img src="https://img.shields.io/badge/Powered%20by-OpenRouter-6366F1?style=flat-square" alt="Powered by OpenRouter" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0-0EA5E9?style=flat-square" alt="PolyForm Noncommercial 1.0" /></a>
-  <a href="https://github.com/KinGao294/voicedive/stargazers"><img src="https://img.shields.io/github/stars/KinGao294/voicedive?style=flat-square&color=F59E0B&logo=github" alt="GitHub Stars" /></a>
 </p>
 
 <p>
@@ -30,7 +36,7 @@
 </p>
 
 <p>
-  <strong><a href="https://github.com/KinGao294/voicedive/releases/latest/download/VoiceDive.zip">直接下载</a></strong> ·
+  <strong><a href="../../releases/latest/download/VoiceDive-Plus.zip">直接下载</a></strong> ·
   <a href="#为什么选-voicedive">对比官方版</a> ·
   <a href="#四大核心功能">四大核心功能</a> ·
   <a href="#真实成本一小时约一块五">成本账单</a> ·
@@ -41,6 +47,17 @@
 </p>
 
 </div>
+
+> [!IMPORTANT]
+> **这是修改版，不是原作者发布的版本。** VoiceDive Plus 基于 [Kin Gao 的 VoiceDive](https://github.com/KinGao294/voicedive) 修改，沿用 [PolyForm Noncommercial 1.0.0](LICENSE)，**仅限非商业用途**。用这个版本遇到的问题，请不要去找原作者。
+>
+> 和原版的区别：
+> - 可以直接用 **DeepSeek 官方 API**（Flash / Pro 可选），OpenRouter 照样能用；
+> - 修复用久了“听不见”的问题：它自己的点击不会再误触小窗上的静音按钮；
+> - 屏幕文字识别或语音识别出故障时，会自己恢复；
+> - 鼠标移到小窗上会出现退出用的叉叉，点右键可以打开完整菜单。
+>
+> 下文的介绍、实测数据和对比来自原版，花费是按 OpenRouter 算的。
 
 ---
 
@@ -141,7 +158,7 @@ VoiceDive 采用「**本地零成本通道 + 快脑决策模型 + 慢脑多模�
 - **一刻不停满负荷实测**：小窗自带实时计时表，作者连续使唤 **17 分钟**（约 100 句话、近 600 次模型调用、148 万 token），实际花费 **$0.057**（约四毛人民币）——照这个强度连用满 **1 小时约 ¥1.5**（约 $0.20）。
 - **连续 6 天高强度开发测试总账单**：总共只花 **$0.48 美元**（三块多人民币，一杯奶茶都买不到）。
 - **大量高频操作完全免费（¥0）**：*「往下滑」「回到顶部」「打开微信」「深色模式」「抢红包」「让 Codex 跑测试」*、改应声词、记常用词，全部在本机完成，**一分钱不花**。
-- **实时计时与每日用量账本**：悬浮小窗实时显示本次会话的**时长、token 与花费**；点击菜单栏图标 → **`用量统计`** 可查看**今天、最近 7 天、全部**汇总（仅存数字在本机，不上传）。
+- **实时计时与每日用量账本**：悬浮小窗实时显示本次会话的**时长、token 与花费**；点击菜单栏图标（或在小窗上点右键）→ **`用量统计`** 可查看**今天、最近 7 天、全部**汇总（仅存数字在本机，不上传）。
 
 ---
 
@@ -152,17 +169,23 @@ VoiceDive 采用「**本地零成本通道 + 快脑决策模型 + 慢脑多模�
 打开你手头任意一个 AI Agent，**Grok Bot、Codex、Antigravity、Claude Code、Orca** 都行，能在你这台 Mac 上运行命令就可以。把下面这句话发给它：
 
 ```text
-帮我自动化安装 VoiceDive，照着项目里的 INSTALL.md 一步步做完：https://github.com/KinGao294/voicedive
+帮我自动化安装 VoiceDive Plus，照着项目里的 INSTALL.md 一步步做完：https://github.com/huangsen365/voicedive-plus （私人仓库，用 gh 登录我的 GitHub 账号来读取）
 ```
 
-它会来问你能不能联网、能不能运行命令，都点允许，Codex 大概问两三次。下载、核对开发者签名、放进「应用程序」、打开，全是它的事。
+它会来问你能不能联网、能不能运行命令，都点允许，Codex 大概问两三次。下载、核对签名、放进「应用程序」、打开，全是它的事。
+
+> 这是私人仓库：你的 GitHub 账号要先被邀请进来，那台 Mac 上的 `gh` 也要登录好（Agent 会告诉你怎么登录）。
 
 ### 第二步：照着弹出的窗口点几下
 
 这几下 Agent 替不了你，得本人来：
 
 1. **允许三项权限**：`麦克风`、`录屏与系统录音`、`辅助功能`。录屏勾好以后，点窗口里的「重新打开」。
-2. **连接 OpenRouter**：点「在浏览器里连接」，登录并授权。已经有密钥的，点「我已经有密钥」直接粘贴。密钥只存进这台 Mac 的钥匙串，账户里要有一点余额。
+2. **连接模型**，二选一：
+   - **DeepSeek**：粘贴 [DeepSeek 开放平台](https://platform.deepseek.com) 的密钥，选 Flash 或 Pro；
+   - **OpenRouter**：点「在浏览器里连接」，登录并授权；已经有密钥的，点「我已经有密钥」直接粘贴。
+
+   密钥只存进这台 Mac 的钥匙串，账户里要有一点余额。
 
 ### 第三步：开口
 
@@ -173,31 +196,31 @@ VoiceDive 采用「**本地零成本通道 + 快脑决策模型 + 慢脑多模�
 <details>
 <summary><strong>手边没有 Agent？直接下载安装包</strong></summary>
 
-1. 点击下载：**[VoiceDive.zip](https://github.com/KinGao294/voicedive/releases/latest/download/VoiceDive.zip)**，2 MB 出头。
-2. 解压，将 `VoiceDive.app` 拖进「应用程序」并双击打开。
-3. 首次打开会被系统拦一下，前往 **「系统设置 › 隐私与安全性」**，往下翻点 **「仍要打开」**，这个版本之后就不会再拦。应用已带作者的开发者签名，苹果的公证还没批下来。
+1. 点击下载：**[VoiceDive-Plus.zip](../../releases/latest/download/VoiceDive-Plus.zip)**，2 MB 出头。浏览器要登录被邀请的 GitHub 账号，否则会显示 404。
+2. 解压，将 `VoiceDive Plus.app` 拖进「应用程序」并双击打开。
+3. 首次打开会被系统拦一下，前往 **「系统设置 › 隐私与安全性」**，往下翻点 **「仍要打开」**，这个版本之后就不会再拦。这个版本用的是自制签名，没有苹果公证。
 
 </details>
 
 <details>
 <summary><strong>还有两种装法：终端一行命令 / 从源码编译</strong></summary>
 
-**终端一行命令**（下载、验签、安装或更新一步到位）：
+**终端一行命令**（要先 `gh auth login`；下载、验签、安装或更新一步到位）：
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/KinGao294/voicedive/main/scripts/install.sh | sh
+gh api -H "Accept: application/vnd.github.raw" repos/huangsen365/voicedive-plus/contents/scripts/install.sh | sh
 ```
 
-**从源码编译**（先从 App Store 装好 **Xcode 26** 并打开一次等待组件装完）：
+**从源码编译**（不用装 Xcode，有苹果的命令行工具就行：`xcode-select --install`）：
 
 ```sh
-git clone https://github.com/KinGao294/voicedive.git
-cd voicedive
-scripts/bundle.sh
-open build/VoiceDive.app
+gh repo clone huangsen365/voicedive-plus
+cd voicedive-plus
+scripts/bundle-plus.sh
+open "build/VoiceDive Plus.app"
 ```
 
-> 本地打包 `.dmg` 可运行 `scripts/package.sh --local`，签名公证详见 [开发文档](docs/development.md#签名和打包)。
+> 第一次编译会在 `~/Developer/voicedive-signing` 生成签名证书，请保留这个文件夹，系统权限认的就是它。`scripts/bundle.sh` 和 `scripts/package.sh` 打包的是原版，需要 Xcode。
 
 </details>
 
@@ -264,11 +287,13 @@ VoiceDive 默认收到指令后回应 **「奴才遵旨」**，你可以通过�
 
 ### 3. 自定义快脑 / 慢脑模型
 
+DeepSeek Flash、DeepSeek Pro 和 OpenRouter 之间切换：在小窗上点右键 → **`模型`**。
+
 想换用 OpenRouter 上的其他模型？直接在终端执行 `defaults write`：
 
 ```sh
-defaults write dev.voicedive.app fastModels -array "模型一" "模型二"
-defaults write dev.voicedive.app slowModel "模型"
+defaults write local.voicedive.plus fastModels -array "模型一" "模型二"
+defaults write local.voicedive.plus slowModel "模型"
 ```
 
 ---
@@ -301,12 +326,12 @@ defaults write dev.voicedive.app slowModel "模型"
 
 | 数据去向 | 具体内容 |
 | :--- | :--- |
-| **绝对留在这台 Mac 上** | 麦克风录音、本机语音识别、本地 OCR 与屏幕流、TTS 语音播报、仅记录耗时与计数的日志（`~/Library/Logs/VoiceDive.log`）、每日数字用量统计（`~/Library/Application Support/VoiceDive/usage.json`）、OpenRouter 密钥（存 macOS 钥匙串） |
-| **仅非本地指令时发给 OpenRouter** | 识别出的文字与最近几轮对话、当前窗口按钮与文字（**包含聊天内容**，需要视觉定位时附当前窗口截图）、其他窗口标题、记忆文档内容 |
+| **绝对留在这台 Mac 上** | 麦克风录音、本机语音识别、本地 OCR 与屏幕流、TTS 语音播报、仅记录耗时与计数的日志（`~/Library/Logs/VoiceDive Plus.log`）、每日数字用量统计（`~/Library/Application Support/VoiceDive Plus/usage.json`）、DeepSeek / OpenRouter 密钥（存 macOS 钥匙串） |
+| **仅非本地指令时发给你选的 DeepSeek 或 OpenRouter** | 识别出的文字与最近几轮对话、当前窗口按钮与文字（**包含聊天内容**，需要视觉定位时附当前窗口截图）、其他窗口标题、记忆文档内容 |
 
 **硬编码本地安全规则（`Gate.swift`，模型无法绕过）：**
 - **密码区绝对禁区**：1Password、Bitwarden、Apple 密码、钥匙串访问、KeePassXC、LastPass、Dashlane、Enpass 及系统授权弹窗一律不读取、不上传、不操作；密码输入框禁止打字；记忆文档自动拒收包含密码/密钥/银行卡号等敏感词的条目。
-- **高风险动作受控**：发送、删除、付款、退出登录、终端换行执行等高危动作，**仅在你亲口明说时才放行**（模型自行脑补不算数）。更稳妥可在菜单栏开启 **「发送、删除、付款前先问我」**。
+- **高风险动作受控**：发送、删除、付款、退出登录、终端换行执行等高危动作，**仅在你亲口明说时才放行**（模型自行脑补不算数）。更稳妥可在菜单栏图标或小窗的右键菜单里开启 **「发送、删除、付款前先问我」**。
 - **防提示词注入**：屏幕上的任何文字严格作为资料处理，绝不当作指令，也不能修改记忆文档；文本框已有内容时不覆盖。
 - **随时一键接管**：说 *「停」*、连按两下 <kbd>Esc</kbd>，或者**直接动一下鼠标/键盘**，VoiceDive 瞬间停手让位。
 
@@ -322,7 +347,7 @@ defaults write dev.voicedive.app slowModel "模型"
 1. 先检查 **「辅助功能」** 权限是否已开启（VoiceDive 依靠它监听快捷键）；
 2. 刚打完字的话停半秒再按，否则会被判定为仍在连续打字；
 3. 光标停在密码框里时 macOS 不向任何应用透传按键，快捷键不会触发；
-4. 任何时候都可以直接点悬浮小窗上的播放按钮，或菜单栏「开始说话」。
+4. 任何时候都可以直接点悬浮小窗上的播放按钮，或菜单栏「开始说话」。菜单栏图标太多时，系统会把它的图标藏起来，这时在小窗上点右键，打开的是同一个菜单。
 
 </details>
 
@@ -357,7 +382,7 @@ defaults write dev.voicedive.app slowModel "模型"
 <summary><strong>花了多少钱、用了多少 token 在哪里看？</strong></summary>
 
 悬浮小窗上实时显示：会话一开自动计时，旁边同步展示本次会话消耗的 **token 与花费**。
-想看历史累计，点顶部菜单栏 VoiceDive 图标 → **`用量统计`**，可查看 **今天、最近 7 天、全部**（仅存数字在本机，不记内容）。
+想看历史累计，点顶部菜单栏 VoiceDive 图标（或在小窗上点右键）→ **`用量统计`**，可查看 **今天、最近 7 天、全部**（仅存数字在本机，不记内容）。
 注：中途被取消的请求不计入本地统计，精准金额以 OpenRouter 账单为准；*「往下滑」「打开微信」「抢红包」「让 Codex ……」* 等本地指令不花钱。
 
 </details>
@@ -386,6 +411,8 @@ defaults write dev.voicedive.app slowModel "模型"
 - [ ] **声纹 / 背景人声抗干扰与续航功耗优化**
 - [ ] **英文口语与跨应用指令深度打磨**
 
+（以下是原作者的话，Issue 和 PR 请提到对应的仓库。）
+
 哪儿用着不爽，直接提 Issue 吐槽就行；会写 Swift 的朋友欢迎直接改代码提 PR；不会写代码也完全没关系——告诉我它**哪句话没听懂、哪个软件点歪了**，这比什么都有用。（提 Issue 时请记得打码或移除真实的屏幕内容和聊天记录。）
 
 > 动动嘴，电脑就把活干了，这件事真的很爽。
@@ -406,5 +433,5 @@ defaults write dev.voicedive.app slowModel "模型"
 ---
 
 <div align="center">
-  <strong>觉得 VoiceDive 好用？点个 ⭐ Star 让更多人解放双手！</strong>
+  <strong>觉得好用？去给原作者的 <a href="https://github.com/KinGao294/voicedive">VoiceDive</a> 点个 ⭐ Star！</strong>
 </div>
